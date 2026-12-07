@@ -29,6 +29,7 @@ const urlsToCache = [
   BASE + '/src/controllers/uiController.js',
   BASE + '/src/controllers/arcballRotation.js',
   BASE + '/src/controllers/turnArbiter.js',
+  BASE + '/src/controllers/panelPosition.js',
   BASE + '/src/controllers/centerSlice.js',
   // Icon files
   BASE + '/images/favicon.ico',

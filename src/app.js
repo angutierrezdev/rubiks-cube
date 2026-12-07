@@ -609,6 +609,7 @@ stepsBtn.addEventListener('click', () => {
         ensureStepSession();
         stepSheet.hidden = false;
         renderStepSheet();
+        placePanel();
     } else {
         stepSheet.hidden = true;
     }
@@ -618,14 +619,209 @@ stepSheetClose.addEventListener('click', () => {
     stepSheet.hidden = true;
 });
 
-// Tapping anywhere outside the sheet closes it (session stays alive, like the
-// ✕ button) so the cube animation underneath is visible. The Steps button is
-// excluded — its own click handler toggles the sheet.
-document.addEventListener('pointerdown', (e) => {
-    if (stepSheet.hidden) return;
-    if (stepSheet.contains(e.target) || stepsBtn.contains(e.target)) return;
-    stepSheet.hidden = true;
+// ---- Draggable step panel (ADR 0003) ----
+// PanelPosition decides where the panel may sit; this code only measures the
+// DOM and applies the result.
+const stepSheetHeader = document.getElementById('step-sheet-header');
+const stepSheetReset = document.getElementById('step-sheet-reset');
+const controlsPanel = document.getElementById('controls');
+const PANEL_DRAG_THRESHOLD = 6; // px before a press becomes a drag (FR-D-02)
+const phoneLayoutQuery = window.matchMedia(PanelPosition.PHONE_QUERY);
+let panelDrag = null;
+let panelDown = 0; // phone layout: px slid down from rest (ADR 0003)
+
+function isPhoneLayout() {
+    return phoneLayoutQuery.matches;
+}
+
+function panelMetrics() {
+    const sheetRect = stepSheet.getBoundingClientRect();
+    const headerRect = stepSheetHeader.getBoundingClientRect();
+    return {
+        rect: sheetRect,
+        panel: {
+            width: sheetRect.width,
+            height: sheetRect.height,
+            headerHeight: headerRect.bottom - sheetRect.top
+        },
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+        minY: controlsPanel.getBoundingClientRect().bottom
+    };
+}
+
+function applyWidePosition(pos) {
+    stepSheet.style.left = `${pos.x}px`;
+    stepSheet.style.top = `${pos.y}px`;
+    stepSheet.style.bottom = 'auto';
+    stepSheet.style.right = 'auto';
+    stepSheet.style.transform = 'none';
+}
+
+// panelDown is the offset the user chose; what is shown is that offset
+// clamped to the sheet's current height, so a shorter list never loses it.
+function showDown() {
+    const down = PanelPosition.clampDown(panelDown, panelMetrics().panel);
+    stepSheet.style.transform = down > 0 ? `translateY(${down}px)` : '';
+    return down;
+}
+
+stepSheet.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.target.closest('button')) return;
+    if (!e.target.closest('#step-sheet-header, #step-sheet-grip')) return;
+    const { rect, panel } = panelMetrics();
+    panelDrag = {
+        id: e.pointerId, phone: isPhoneLayout(), moved: false,
+        startX: e.clientX, startY: e.clientY,
+        originX: rect.left, originY: rect.top,
+        originDown: PanelPosition.clampDown(panelDown, panel)
+    };
+    // Capture now, not at the threshold: a fast first move can already be
+    // outside the header and would otherwise never reach these listeners.
+    stepSheet.setPointerCapture(e.pointerId);
 });
+
+stepSheet.addEventListener('pointermove', (e) => {
+    if (!panelDrag || e.pointerId !== panelDrag.id) return;
+    const dx = e.clientX - panelDrag.startX;
+    const dy = e.clientY - panelDrag.startY;
+    if (!panelDrag.moved) {
+        if (Math.hypot(dx, dy) < PANEL_DRAG_THRESHOLD) return;
+        panelDrag.moved = true;
+        stepSheet.classList.add('dragging');
+    }
+    const m = panelMetrics();
+    if (panelDrag.phone) {
+        panelDown = PanelPosition.clampDown(panelDrag.originDown + dy, m.panel);
+        showDown();
+    } else {
+        applyWidePosition(PanelPosition.clampWide(
+            { x: panelDrag.originX + dx, y: panelDrag.originY + dy }, m.panel, m.viewport, m.minY));
+    }
+});
+
+function endPanelDrag(e) {
+    if (!panelDrag || e.pointerId !== panelDrag.id) return;
+    const { moved, phone } = panelDrag;
+    panelDrag = null;
+    stepSheet.classList.remove('dragging');
+    if (!moved) return; // a tap under the threshold saves nothing (FR-D-02)
+    if (phone) {
+        saveStoredPosition({ down: panelDown });
+    } else {
+        const rect = stepSheet.getBoundingClientRect();
+        saveStoredPosition({ x: rect.left, y: rect.top });
+    }
+}
+stepSheet.addEventListener('pointerup', endPanelDrag);
+stepSheet.addEventListener('pointercancel', endPanelDrag);
+
+// ---- Per-device memory (ADR 0003, FR-S-01..03) ----
+// Only this device's localStorage; written at drag end, never while
+// dragging and never by a re-clamp.
+function readStoredPosition() {
+    try {
+        return PanelPosition.parse(localStorage.getItem(PanelPosition.STORAGE_KEY));
+    } catch (e) {
+        return { wide: null, down: null };
+    }
+}
+
+// Writes one layout's fields and keeps the other layout's.
+function saveStoredPosition(fields) {
+    const stored = readStoredPosition();
+    const data = Object.assign({}, stored.wide || {},
+        stored.down !== null ? { down: stored.down } : {}, fields);
+    try {
+        localStorage.setItem(PanelPosition.STORAGE_KEY, JSON.stringify(data));
+    } catch (e) { /* storage unavailable: the position just isn't remembered */ }
+    updateResetButton();
+}
+
+// Wide: "Reset" shows only once a position is stored (FR-R-01).
+// Phone: ↺ is always there, disabled until an offset is stored (FR-R-02).
+function updateResetButton() {
+    const stored = readStoredPosition();
+    if (isPhoneLayout()) {
+        stepSheetReset.hidden = false;
+        stepSheetReset.setAttribute('aria-disabled', String(stored.down === null));
+    } else {
+        stepSheetReset.hidden = stored.wide === null;
+        stepSheetReset.removeAttribute('aria-disabled');
+    }
+}
+
+// Forgets only the current layout's field, returns the panel to that
+// layout's default and keeps it open (FR-R-03).
+stepSheetReset.addEventListener('click', () => {
+    if (stepSheetReset.getAttribute('aria-disabled') === 'true') return;
+    const stored = readStoredPosition();
+    const keep = isPhoneLayout()
+        ? (stored.wide ? Object.assign({}, stored.wide) : null)
+        : (stored.down !== null ? { down: stored.down } : null);
+    try {
+        if (keep) localStorage.setItem(PanelPosition.STORAGE_KEY, JSON.stringify(keep));
+        else localStorage.removeItem(PanelPosition.STORAGE_KEY);
+    } catch (e) { /* nothing stored to forget */ }
+    panelDown = 0;
+    placePanel();
+    stepSheetClose.focus();
+});
+
+// Puts the panel where this device left it, for the current layout,
+// clamped to the current viewport. Reads storage, never writes it.
+function placePanel() {
+    if (stepSheet.hidden || panelDrag) return;
+    stepSheet.removeAttribute('style');
+    const stored = readStoredPosition();
+    updateResetButton();
+    if (isPhoneLayout()) {
+        panelDown = stored.down !== null ? stored.down : 0;
+        showDown();
+    } else if (stored.wide) {
+        const m = panelMetrics();
+        applyWidePosition(PanelPosition.clampWide(stored.wide, m.panel, m.viewport, m.minY));
+    }
+}
+
+// ---- Keyboard (ADR 0003, FR-K-02) ----
+// With the header focused, arrows move the panel 16px through the same
+// clamps as a drag and save like a drag end. Phone: Up/Down only.
+const PANEL_KEY_STEP = 16;
+const PANEL_KEY_DELTAS = {
+    ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]
+};
+
+stepSheetHeader.addEventListener('keydown', (e) => {
+    if (e.target !== stepSheetHeader) return;
+    const delta = PANEL_KEY_DELTAS[e.key];
+    if (!delta) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const m = panelMetrics();
+    if (isPhoneLayout()) {
+        if (delta[1] === 0) return;
+        panelDown = PanelPosition.clampDown(
+            PanelPosition.clampDown(panelDown, m.panel) + delta[1] * PANEL_KEY_STEP, m.panel);
+        showDown();
+        saveStoredPosition({ down: panelDown });
+    } else {
+        const pos = PanelPosition.clampWide(
+            { x: m.rect.left + delta[0] * PANEL_KEY_STEP, y: m.rect.top + delta[1] * PANEL_KEY_STEP },
+            m.panel, m.viewport, m.minY);
+        applyWidePosition(pos);
+        saveStoredPosition(pos);
+    }
+});
+
+// Fires on rotation too; a layout switch picks up that layout's own field.
+window.addEventListener('resize', placePanel);
+
+// The step list changes the sheet's height; keep the stored offset and
+// re-clamp it so the visible part does not change by itself (FR-P-03).
+new ResizeObserver(() => {
+    if (stepSheet.hidden || !isPhoneLayout() || panelDown === 0) return;
+    showDown();
+}).observe(stepSheet);
 
 if (solverSelect) {
     solverSelect.addEventListener('change', () => {
@@ -2321,6 +2517,11 @@ function getOrientedMove(key, isPrime) {
 
 // Keyboard controls
 document.addEventListener('keydown', (e) => {
+    // Escape closes the step panel wherever focus is (ADR 0002).
+    if (e.key === 'Escape' && !stepSheet.hidden) {
+        stepSheet.hidden = true;
+        return;
+    }
     // Ignore if typing in an input field or while auto-solving
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
     if (isAutoSolving) return;
