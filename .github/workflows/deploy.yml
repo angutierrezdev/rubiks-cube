@@ -16,7 +16,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
   build:
+    needs: tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -26,15 +30,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
-
-      - name: Run solver tests
-        run: node tests/test-solver.js
-
-      - name: Run arcball rotation tests
-        run: node tests/test-arcball.js
-
-      - name: Run center slice selection tests
-        run: node tests/test-center-slice.js
 
       - name: Install minification tools
         run: npm install -g uglify-js clean-css-cli
