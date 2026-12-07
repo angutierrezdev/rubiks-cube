@@ -232,6 +232,24 @@ button:disabled {
     font-size: 16px;
     letter-spacing: 0;
 }
+#step-sheet-reset {
+    background: transparent;
+    color: rgba(255, 255, 255, 0.85);
+    padding: 4px 10px;
+    font-size: 0.875rem;
+    letter-spacing: 0;
+}
+#step-sheet-reset[hidden] {
+    display: none;
+}
+#step-sheet-reset[aria-disabled="true"] {
+    opacity: 0.35;
+    cursor: default;
+}
+#step-sheet-reset .reset-icon {
+    display: none;
+    font-size: 16px;
+}
 #step-sheet-status {
     font-size: 1rem;
     font-weight: bold;
@@ -540,6 +558,12 @@ button:disabled {
     }
     #step-sheet-handle {
         display: none;
+    }
+    #step-sheet-reset .reset-text {
+        display: none;
+    }
+    #step-sheet-reset .reset-icon {
+        display: inline;
     }
     #step-sheet-grip {
         display: block;

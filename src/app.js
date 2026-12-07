@@ -623,6 +623,7 @@ stepSheetClose.addEventListener('click', () => {
 // PanelPosition decides where the panel may sit; this code only measures the
 // DOM and applies the result.
 const stepSheetHeader = document.getElementById('step-sheet-header');
+const stepSheetReset = document.getElementById('step-sheet-reset');
 const controlsPanel = document.getElementById('controls');
 const PANEL_DRAG_THRESHOLD = 6; // px before a press becomes a drag (FR-D-02)
 const phoneLayoutQuery = window.matchMedia(PanelPosition.PHONE_QUERY);
@@ -733,7 +734,38 @@ function saveStoredPosition(fields) {
     try {
         localStorage.setItem(PanelPosition.STORAGE_KEY, JSON.stringify(data));
     } catch (e) { /* storage unavailable: the position just isn't remembered */ }
+    updateResetButton();
 }
+
+// Wide: "Reset" shows only once a position is stored (FR-R-01).
+// Phone: ↺ is always there, disabled until an offset is stored (FR-R-02).
+function updateResetButton() {
+    const stored = readStoredPosition();
+    if (isPhoneLayout()) {
+        stepSheetReset.hidden = false;
+        stepSheetReset.setAttribute('aria-disabled', String(stored.down === null));
+    } else {
+        stepSheetReset.hidden = stored.wide === null;
+        stepSheetReset.removeAttribute('aria-disabled');
+    }
+}
+
+// Forgets only the current layout's field, returns the panel to that
+// layout's default and keeps it open (FR-R-03).
+stepSheetReset.addEventListener('click', () => {
+    if (stepSheetReset.getAttribute('aria-disabled') === 'true') return;
+    const stored = readStoredPosition();
+    const keep = isPhoneLayout()
+        ? (stored.wide ? Object.assign({}, stored.wide) : null)
+        : (stored.down !== null ? { down: stored.down } : null);
+    try {
+        if (keep) localStorage.setItem(PanelPosition.STORAGE_KEY, JSON.stringify(keep));
+        else localStorage.removeItem(PanelPosition.STORAGE_KEY);
+    } catch (e) { /* nothing stored to forget */ }
+    panelDown = 0;
+    placePanel();
+    stepSheetClose.focus();
+});
 
 // Puts the panel where this device left it, for the current layout,
 // clamped to the current viewport. Reads storage, never writes it.
@@ -741,6 +773,7 @@ function placePanel() {
     if (stepSheet.hidden || panelDrag) return;
     stepSheet.removeAttribute('style');
     const stored = readStoredPosition();
+    updateResetButton();
     if (isPhoneLayout()) {
         panelDown = stored.down !== null ? stored.down : 0;
         showDown();
