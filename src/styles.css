@@ -203,8 +203,21 @@ button:disabled {
 #step-sheet-header {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: 8px;
     margin-bottom: 6px;
+}
+#step-sheet-handle {
+    display: none;
+    color: rgba(255, 255, 255, 0.5);
+    font-size: 1.125rem;
+    line-height: 1;
+}
+#step-sheet-title {
+    flex: 1;
+}
+#step-sheet-header button {
+    min-width: 44px;
+    min-height: 44px;
 }
 #step-sheet-title {
     font-weight: bold;
@@ -498,6 +511,21 @@ button:disabled {
         transform: translateX(-50%);
         width: 440px;
         border-radius: 16px;
+    }
+    #step-sheet-header {
+        cursor: grab;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+    }
+    #step-sheet-handle {
+        display: inline;
+    }
+    #step-sheet.dragging #step-sheet-header {
+        cursor: grabbing;
+    }
+    #step-sheet-header button {
+        cursor: pointer;
     }
 }
 

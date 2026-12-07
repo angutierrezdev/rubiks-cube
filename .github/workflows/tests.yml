@@ -32,3 +32,6 @@ jobs:
 
       - name: Run center slice selection tests
         run: node tests/test-center-slice.js
+
+      - name: Run panel position tests
+        run: node tests/test-panel-position.js

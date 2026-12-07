@@ -618,6 +618,67 @@ stepSheetClose.addEventListener('click', () => {
     stepSheet.hidden = true;
 });
 
+// ---- Draggable step panel (ADRs 0004-0009) ----
+// PanelPosition decides where the panel may sit; this code only measures the
+// DOM and applies the result.
+const stepSheetHeader = document.getElementById('step-sheet-header');
+const controlsPanel = document.getElementById('controls');
+const PANEL_DRAG_THRESHOLD = 6; // px before a press becomes a drag (FR-D-02)
+const wideLayoutQuery = window.matchMedia('(min-width: 601px)');
+let panelDrag = null;
+
+function panelMetrics() {
+    const sheetRect = stepSheet.getBoundingClientRect();
+    const headerRect = stepSheetHeader.getBoundingClientRect();
+    return {
+        rect: sheetRect,
+        panel: { width: sheetRect.width, headerHeight: headerRect.bottom - sheetRect.top },
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+        minY: controlsPanel.getBoundingClientRect().bottom
+    };
+}
+
+function applyWidePosition(pos) {
+    stepSheet.style.left = `${pos.x}px`;
+    stepSheet.style.top = `${pos.y}px`;
+    stepSheet.style.bottom = 'auto';
+    stepSheet.style.right = 'auto';
+    stepSheet.style.transform = 'none';
+}
+
+stepSheetHeader.addEventListener('pointerdown', (e) => {
+    if (!wideLayoutQuery.matches) return;
+    if (e.button !== 0 || e.target.closest('button')) return;
+    const { rect } = panelMetrics();
+    panelDrag = { id: e.pointerId, startX: e.clientX, startY: e.clientY,
+        originX: rect.left, originY: rect.top, moved: false };
+    // Capture now, not at the threshold: a fast first move can already be
+    // outside the header and would otherwise never reach these listeners.
+    stepSheetHeader.setPointerCapture(e.pointerId);
+});
+
+stepSheetHeader.addEventListener('pointermove', (e) => {
+    if (!panelDrag || e.pointerId !== panelDrag.id) return;
+    const dx = e.clientX - panelDrag.startX;
+    const dy = e.clientY - panelDrag.startY;
+    if (!panelDrag.moved) {
+        if (Math.hypot(dx, dy) < PANEL_DRAG_THRESHOLD) return;
+        panelDrag.moved = true;
+        stepSheet.classList.add('dragging');
+    }
+    const m = panelMetrics();
+    applyWidePosition(PanelPosition.clampWide(
+        { x: panelDrag.originX + dx, y: panelDrag.originY + dy }, m.panel, m.viewport, m.minY));
+});
+
+function endPanelDrag(e) {
+    if (!panelDrag || e.pointerId !== panelDrag.id) return;
+    panelDrag = null;
+    stepSheet.classList.remove('dragging');
+}
+stepSheetHeader.addEventListener('pointerup', endPanelDrag);
+stepSheetHeader.addEventListener('pointercancel', endPanelDrag);
+
 if (solverSelect) {
     solverSelect.addEventListener('change', () => {
         // The session plans with the previously selected solver's stages, so
