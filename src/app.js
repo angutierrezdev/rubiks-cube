@@ -618,15 +618,6 @@ stepSheetClose.addEventListener('click', () => {
     stepSheet.hidden = true;
 });
 
-// Tapping anywhere outside the sheet closes it (session stays alive, like the
-// ✕ button) so the cube animation underneath is visible. The Steps button is
-// excluded — its own click handler toggles the sheet.
-document.addEventListener('pointerdown', (e) => {
-    if (stepSheet.hidden) return;
-    if (stepSheet.contains(e.target) || stepsBtn.contains(e.target)) return;
-    stepSheet.hidden = true;
-});
-
 if (solverSelect) {
     solverSelect.addEventListener('change', () => {
         // The session plans with the previously selected solver's stages, so
@@ -2321,6 +2312,11 @@ function getOrientedMove(key, isPrime) {
 
 // Keyboard controls
 document.addEventListener('keydown', (e) => {
+    // Escape closes the step panel wherever focus is (ADR 0010).
+    if (e.key === 'Escape' && !stepSheet.hidden) {
+        stepSheet.hidden = true;
+        return;
+    }
     // Ignore if typing in an input field or while auto-solving
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
     if (isAutoSolving) return;
