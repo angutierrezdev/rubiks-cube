@@ -33,6 +33,9 @@ jobs:
       - name: Run arcball rotation tests
         run: node tests/test-arcball.js
 
+      - name: Run center slice selection tests
+        run: node tests/test-center-slice.js
+
       - name: Install minification tools
         run: npm install -g uglify-js clean-css-cli
 
@@ -55,6 +58,7 @@ jobs:
           uglifyjs src/controllers/uiController.js -o dist/src/controllers/uiController.js --compress --mangle
           uglifyjs src/controllers/arcballRotation.js -o dist/src/controllers/arcballRotation.js --compress --mangle
           uglifyjs src/controllers/turnArbiter.js -o dist/src/controllers/turnArbiter.js --compress --mangle
+          uglifyjs src/controllers/centerSlice.js -o dist/src/controllers/centerSlice.js --compress --mangle
           uglifyjs src/rendering/highlightManager.js -o dist/src/rendering/highlightManager.js --compress --mangle
           uglifyjs src/app.js -o dist/src/app.js --compress --mangle
 

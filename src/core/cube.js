@@ -124,50 +124,6 @@ class RubiksCube {
     }
 
     /**
-     * Selects which middle slice to rotate for a center cubie based on swipe direction.
-     * For center cubies, horizontal swipe rotates horizontal slice, vertical swipe rotates vertical slice.
-     */
-    selectCenterSliceBySwipeDirection(clickedAxis, clickedLayer, deltaX, deltaY) {
-        const isHorizontalSwipe = Math.abs(deltaX) > Math.abs(deltaY);
-        
-        // For center cubies, determine which middle slice to rotate based on:
-        // 1. Which face was clicked (in screen-relative coordinates)
-        // 2. The swipe direction (horizontal or vertical)
-        
-        if (clickedAxis === 'y') {
-            // Top or bottom face
-            if (isHorizontalSwipe) {
-                // Horizontal swipe on top/bottom -> rotate X-axis middle slice
-                return { axis: 'x', layer: 0 };
-            } else {
-                // Vertical swipe on top/bottom -> rotate Z-axis middle slice
-                return { axis: 'z', layer: 0 };
-            }
-        } else if (clickedAxis === 'x') {
-            // Left or right face
-            if (isHorizontalSwipe) {
-                // Horizontal swipe on left/right -> rotate Y-axis middle slice
-                return { axis: 'y', layer: 0 };
-            } else {
-                // Vertical swipe on left/right -> rotate Z-axis middle slice
-                return { axis: 'z', layer: 0 };
-            }
-        } else if (clickedAxis === 'z') {
-            // Front or back face
-            if (isHorizontalSwipe) {
-                // Horizontal swipe on front/back -> rotate Y-axis middle slice
-                return { axis: 'y', layer: 0 };
-            } else {
-                // Vertical swipe on front/back -> rotate X-axis middle slice
-                return { axis: 'x', layer: 0 };
-            }
-        }
-        
-        // Fallback to rotating the clicked face
-        return { axis: clickedAxis, layer: clickedLayer };
-    }
-
-    /**
      * Create a single cubie at position (x, y, z)
      */
     createCubie(x, y, z) {
