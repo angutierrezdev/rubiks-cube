@@ -1,0 +1,31 @@
+name: Tests
+
+# Runs on every pull request, and is called by deploy.yml so a deploy is gated
+# by exactly the same suites. Add a new test file here, in one place.
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run solver tests
+        run: node tests/test-solver.js
+
+      - name: Run arcball rotation tests
+        run: node tests/test-arcball.js
+
+      - name: Run turn arbiter tests
+        run: node tests/test-turn-arbiter.js
