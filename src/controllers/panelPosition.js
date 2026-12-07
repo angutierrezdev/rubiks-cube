@@ -32,10 +32,30 @@ function clampDown(down, panel) {
 // string verbatim; tests/test-panel-position.js checks they still match.
 const PHONE_QUERY = '(max-width: 600px), (max-height: 500px)';
 
+// Reads what localStorage holds under cubeStepSheetPosition. Each layout's
+// field is validated on its own, so a bad wide position never costs the
+// phone offset (FR-S-02). null means "use that layout's default".
+function parse(raw) {
+    let data = null;
+    try {
+        data = JSON.parse(raw);
+    } catch (e) {
+        data = null;
+    }
+    if (data === null || typeof data !== 'object') return { wide: null, down: null };
+    const wide = Number.isFinite(data.x) && Number.isFinite(data.y) ? { x: data.x, y: data.y } : null;
+    const down = Number.isFinite(data.down) && data.down >= 0 ? data.down : null;
+    return { wide, down };
+}
+
+const STORAGE_KEY = 'cubeStepSheetPosition';
+
 const PanelPosition = {
     PHONE_QUERY,
+    STORAGE_KEY,
     clampWide,
-    clampDown
+    clampDown,
+    parse
 };
 
 // Export for use in other scripts

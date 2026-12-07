@@ -609,6 +609,7 @@ stepsBtn.addEventListener('click', () => {
         ensureStepSession();
         stepSheet.hidden = false;
         renderStepSheet();
+        placePanel();
     } else {
         stepSheet.hidden = true;
     }
@@ -699,11 +700,58 @@ stepSheet.addEventListener('pointermove', (e) => {
 
 function endPanelDrag(e) {
     if (!panelDrag || e.pointerId !== panelDrag.id) return;
+    const { moved, phone } = panelDrag;
     panelDrag = null;
     stepSheet.classList.remove('dragging');
+    if (!moved) return; // a tap under the threshold saves nothing (FR-D-02)
+    if (phone) {
+        saveStoredPosition({ down: panelDown });
+    } else {
+        const rect = stepSheet.getBoundingClientRect();
+        saveStoredPosition({ x: rect.left, y: rect.top });
+    }
 }
 stepSheet.addEventListener('pointerup', endPanelDrag);
 stepSheet.addEventListener('pointercancel', endPanelDrag);
+
+// ---- Per-device memory (ADR 0004, FR-S-01..03) ----
+// Only this device's localStorage; written at drag end, never while
+// dragging and never by a re-clamp.
+function readStoredPosition() {
+    try {
+        return PanelPosition.parse(localStorage.getItem(PanelPosition.STORAGE_KEY));
+    } catch (e) {
+        return { wide: null, down: null };
+    }
+}
+
+// Writes one layout's fields and keeps the other layout's.
+function saveStoredPosition(fields) {
+    const stored = readStoredPosition();
+    const data = Object.assign({}, stored.wide || {},
+        stored.down !== null ? { down: stored.down } : {}, fields);
+    try {
+        localStorage.setItem(PanelPosition.STORAGE_KEY, JSON.stringify(data));
+    } catch (e) { /* storage unavailable: the position just isn't remembered */ }
+}
+
+// Puts the panel where this device left it, for the current layout,
+// clamped to the current viewport. Reads storage, never writes it.
+function placePanel() {
+    if (stepSheet.hidden || panelDrag) return;
+    stepSheet.removeAttribute('style');
+    const stored = readStoredPosition();
+    if (isPhoneLayout()) {
+        panelDown = stored.down !== null ? stored.down : 0;
+        showDown();
+    } else if (stored.wide) {
+        const m = panelMetrics();
+        applyWidePosition(PanelPosition.clampWide(stored.wide, m.panel, m.viewport, m.minY));
+    }
+}
+
+// Fires on rotation too; a layout switch picks up that layout's own field.
+window.addEventListener('resize', placePanel);
 
 // The step list changes the sheet's height; keep the stored offset and
 // re-clamp it so the visible part does not change by itself (FR-P-03).

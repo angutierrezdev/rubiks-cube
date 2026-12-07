@@ -9,7 +9,7 @@
 const fs = require('fs');
 const path = require('path');
 const PanelPosition = require('../src/controllers/panelPosition.js');
-const { clampWide, clampDown, PHONE_QUERY } = PanelPosition;
+const { clampWide, clampDown, parse, PHONE_QUERY } = PanelPosition;
 
 let passed = 0;
 let failed = 0;
@@ -80,6 +80,28 @@ check('PHONE_QUERY is narrow-or-short',
 const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'styles.css'), 'utf8');
 check('src/styles.css uses PHONE_QUERY verbatim for the step panel',
     css.includes(`@media ${PHONE_QUERY}`), 'query missing from styles.css');
+
+console.log('parse (stored position, FR-S-02)');
+
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+function expectParse(label, raw, expected) {
+    const got = parse(raw);
+    check(label, same(got, expected), `got ${JSON.stringify(got)}, expected ${JSON.stringify(expected)}`);
+}
+const EMPTY = { wide: null, down: null };
+
+expectParse('nothing stored', null, EMPTY);
+expectParse('not JSON', 'not json', EMPTY);
+expectParse('JSON that is not an object', '42', EMPTY);
+expectParse('JSON null', 'null', EMPTY);
+expectParse('both layouts valid', '{"x":10,"y":200,"down":80}', { wide: { x: 10, y: 200 }, down: 80 });
+expectParse('a string x is rejected', '{"x":"5","y":1}', EMPTY);
+expectParse('a missing y is rejected', '{"x":5}', EMPTY);
+expectParse('a negative down is rejected', '{"down":-3}', EMPTY);
+expectParse('a non-finite down is rejected', '{"down":"1e999"}', EMPTY);
+expectParse('a bad wide field keeps a valid down', '{"x":"5","y":1,"down":40}', { wide: null, down: 40 });
+expectParse('a bad down keeps a valid wide', '{"x":5,"y":6,"down":-1}', { wide: { x: 5, y: 6 }, down: null });
+expectParse('down of 0 is a stored value', '{"down":0}', { wide: null, down: 0 });
 
 console.log(`\n${passed} passed, ${failed} failed\n`);
 process.exit(failed === 0 ? 0 : 1);
