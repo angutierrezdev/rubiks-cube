@@ -285,105 +285,33 @@ function selectCornerNeighborBySwipeDirection(neighborFaces, deltaX, deltaY) {
 }
 
 /**
- * Selects which middle slice to rotate for a center cubie based on swipe direction.
- * This function transforms the clicked face to screen-relative coordinates before
- * determining the middle slice to rotate, then transforms the result back to cube-local coordinates.
+ * Selects which middle slice a swipe on a center cubie turns. The decision is
+ * CenterSlice's; this only measures where the touched face's two in-face axes
+ * point on screen right now, through the real camera, so the answer follows the
+ * cube's orientation and the camera's angle.
  */
 function selectCenterSliceBySwipeDirection(clickedAxis, clickedLayer, deltaX, deltaY) {
-    // Transform the clicked face axis/layer to screen-relative orientation
-    // to correctly map screen swipes to cube rotations.
-    // Note: The underlying function uses only the axis to determine which middle slice (layer 0)
-    // to rotate, so the transformed layer value is not critical for the main logic paths.
-    const screenRelativeFace = getScreenRelativeFace(clickedAxis, clickedLayer);
-    const screenRelativeSlice = rubiksCube.selectCenterSliceBySwipeDirection(screenRelativeFace.axis, screenRelativeFace.layer, deltaX, deltaY);
-    
-    // Transform the result back from screen coordinates to cube-local coordinates
-    const cubeLocalSlice = getCubeLocalAxis(screenRelativeSlice.axis, screenRelativeSlice.layer);
-    return cubeLocalSlice;
+    const screenDirections = {};
+    ['x', 'y', 'z'].filter(axis => axis !== clickedAxis).forEach(axis => {
+        screenDirections[axis] = projectCubeAxisToScreen(axis, clickedAxis, clickedLayer);
+    });
+    return CenterSlice.selectCenterSlice(clickedAxis, { x: deltaX, y: deltaY }, screenDirections);
 }
 
-/**
- * Transforms a cube-local face (axis, layer) to screen-relative coordinates
- * based on the current cube rotation.
- */
-function getScreenRelativeFace(axis, layer) {
-    // Create a unit vector pointing in the direction of the clicked face
-    // The layer value (1 or -1) indicates the direction along the axis
-    const faceVector = new THREE.Vector3(
-        axis === 'x' ? 1 : 0,
-        axis === 'y' ? 1 : 0,
-        axis === 'z' ? 1 : 0
-    );
-    
-    // Apply the layer sign to the vector
-    faceVector.multiplyScalar(layer);
-    
-    // Transform to world space using cube's current rotation
-    const cubeQuaternion = new THREE.Quaternion();
-    cubeGroup.getWorldQuaternion(cubeQuaternion);
-    faceVector.applyQuaternion(cubeQuaternion);
-    
-    // Determine which axis is dominant in screen space
-    const absX = Math.abs(faceVector.x);
-    const absY = Math.abs(faceVector.y);
-    const absZ = Math.abs(faceVector.z);
-    
-    // Default to z-axis (front/back) - this should always be overridden by one of the conditions below
-    let screenAxis = 'z';
-    let screenLayer = 1;
-    
-    if (absX >= absY && absX >= absZ) {
-        screenAxis = 'x';
-        screenLayer = faceVector.x > 0 ? 1 : -1;
-    } else if (absY >= absZ) {
-        screenAxis = 'y';
-        screenLayer = faceVector.y > 0 ? 1 : -1;
-    } else {
-        screenAxis = 'z';
-        screenLayer = faceVector.z > 0 ? 1 : -1;
-    }
-    
-    return { axis: screenAxis, layer: screenLayer };
-}
+// Screen-space direction (client pixels, y down) of a cube-local axis, measured
+// at the center of the given face.
+function projectCubeAxisToScreen(axis, faceAxis, faceLayer) {
+    const unit = name => new THREE.Vector3(name === 'x' ? 1 : 0, name === 'y' ? 1 : 0, name === 'z' ? 1 : 0);
+    const faceCenter = unit(faceAxis).multiplyScalar(faceLayer * CUBE_TOTAL_SIZE);
+    const alongAxis = faceCenter.clone().add(unit(axis));
 
-/**
- * Transforms a screen-relative axis back to cube-local coordinates
- * This is the inverse of getScreenRelativeFace transformation.
- */
-function getCubeLocalAxis(screenAxis, screenLayer) {
-    // Create a unit vector in screen space
-    const screenVector = new THREE.Vector3(
-        screenAxis === 'x' ? 1 : 0,
-        screenAxis === 'y' ? 1 : 0,
-        screenAxis === 'z' ? 1 : 0
-    );
-    
-    // Apply the layer sign
-    screenVector.multiplyScalar(screenLayer);
-    
-    // Get the inverse of the cube's rotation to transform back to cube-local space
-    const cubeQuaternion = new THREE.Quaternion();
-    cubeGroup.getWorldQuaternion(cubeQuaternion);
-    const inverseQuaternion = cubeQuaternion.clone().invert();
-    screenVector.applyQuaternion(inverseQuaternion);
-    
-    // Determine which axis is dominant in cube-local space
-    const absX = Math.abs(screenVector.x);
-    const absY = Math.abs(screenVector.y);
-    const absZ = Math.abs(screenVector.z);
-    
-    let cubeAxis = 'z';
-    let cubeLayer = 0; // Middle slices are always layer 0
-    
-    if (absX >= absY && absX >= absZ) {
-        cubeAxis = 'x';
-    } else if (absY >= absZ) {
-        cubeAxis = 'y';
-    } else {
-        cubeAxis = 'z';
-    }
-    
-    return { axis: cubeAxis, layer: cubeLayer };
+    cubeGroup.localToWorld(faceCenter).project(camera);
+    cubeGroup.localToWorld(alongAxis).project(camera);
+
+    return {
+        x: (alongAxis.x - faceCenter.x) * window.innerWidth / 2,
+        y: -(alongAxis.y - faceCenter.y) * window.innerHeight / 2
+    };
 }
 
 // Get cubies from the cube instance

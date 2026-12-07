@@ -29,3 +29,6 @@ jobs:
 
       - name: Run turn arbiter tests
         run: node tests/test-turn-arbiter.js
+
+      - name: Run center slice selection tests
+        run: node tests/test-center-slice.js
