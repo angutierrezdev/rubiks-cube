@@ -21,8 +21,21 @@ function clampWide(position, panel, viewport, minY) {
     };
 }
 
+// Phone layout: the sheet stays attached to the bottom edge and only slides
+// down from its resting position (ADR 0006). `down` is that offset in CSS px;
+// it stops when only the header is left showing.
+function clampDown(down, panel) {
+    return Math.max(0, Math.min(down, panel.height - panel.headerHeight));
+}
+
+// The one definition of the phone layout (ADR 0007). styles.css repeats this
+// string verbatim; tests/test-panel-position.js checks they still match.
+const PHONE_QUERY = '(max-width: 600px), (max-height: 500px)';
+
 const PanelPosition = {
-    clampWide
+    PHONE_QUERY,
+    clampWide,
+    clampDown
 };
 
 // Export for use in other scripts

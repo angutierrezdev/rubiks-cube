@@ -624,15 +624,24 @@ stepSheetClose.addEventListener('click', () => {
 const stepSheetHeader = document.getElementById('step-sheet-header');
 const controlsPanel = document.getElementById('controls');
 const PANEL_DRAG_THRESHOLD = 6; // px before a press becomes a drag (FR-D-02)
-const wideLayoutQuery = window.matchMedia('(min-width: 601px)');
+const phoneLayoutQuery = window.matchMedia(PanelPosition.PHONE_QUERY);
 let panelDrag = null;
+let panelDown = 0; // phone layout: px slid down from rest (ADR 0006)
+
+function isPhoneLayout() {
+    return phoneLayoutQuery.matches;
+}
 
 function panelMetrics() {
     const sheetRect = stepSheet.getBoundingClientRect();
     const headerRect = stepSheetHeader.getBoundingClientRect();
     return {
         rect: sheetRect,
-        panel: { width: sheetRect.width, headerHeight: headerRect.bottom - sheetRect.top },
+        panel: {
+            width: sheetRect.width,
+            height: sheetRect.height,
+            headerHeight: headerRect.bottom - sheetRect.top
+        },
         viewport: { width: window.innerWidth, height: window.innerHeight },
         minY: controlsPanel.getBoundingClientRect().bottom
     };
@@ -646,18 +655,30 @@ function applyWidePosition(pos) {
     stepSheet.style.transform = 'none';
 }
 
-stepSheetHeader.addEventListener('pointerdown', (e) => {
-    if (!wideLayoutQuery.matches) return;
+// panelDown is the offset the user chose; what is shown is that offset
+// clamped to the sheet's current height, so a shorter list never loses it.
+function showDown() {
+    const down = PanelPosition.clampDown(panelDown, panelMetrics().panel);
+    stepSheet.style.transform = down > 0 ? `translateY(${down}px)` : '';
+    return down;
+}
+
+stepSheet.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || e.target.closest('button')) return;
-    const { rect } = panelMetrics();
-    panelDrag = { id: e.pointerId, startX: e.clientX, startY: e.clientY,
-        originX: rect.left, originY: rect.top, moved: false };
+    if (!e.target.closest('#step-sheet-header, #step-sheet-grip')) return;
+    const { rect, panel } = panelMetrics();
+    panelDrag = {
+        id: e.pointerId, phone: isPhoneLayout(), moved: false,
+        startX: e.clientX, startY: e.clientY,
+        originX: rect.left, originY: rect.top,
+        originDown: PanelPosition.clampDown(panelDown, panel)
+    };
     // Capture now, not at the threshold: a fast first move can already be
     // outside the header and would otherwise never reach these listeners.
-    stepSheetHeader.setPointerCapture(e.pointerId);
+    stepSheet.setPointerCapture(e.pointerId);
 });
 
-stepSheetHeader.addEventListener('pointermove', (e) => {
+stepSheet.addEventListener('pointermove', (e) => {
     if (!panelDrag || e.pointerId !== panelDrag.id) return;
     const dx = e.clientX - panelDrag.startX;
     const dy = e.clientY - panelDrag.startY;
@@ -667,8 +688,13 @@ stepSheetHeader.addEventListener('pointermove', (e) => {
         stepSheet.classList.add('dragging');
     }
     const m = panelMetrics();
-    applyWidePosition(PanelPosition.clampWide(
-        { x: panelDrag.originX + dx, y: panelDrag.originY + dy }, m.panel, m.viewport, m.minY));
+    if (panelDrag.phone) {
+        panelDown = PanelPosition.clampDown(panelDrag.originDown + dy, m.panel);
+        showDown();
+    } else {
+        applyWidePosition(PanelPosition.clampWide(
+            { x: panelDrag.originX + dx, y: panelDrag.originY + dy }, m.panel, m.viewport, m.minY));
+    }
 });
 
 function endPanelDrag(e) {
@@ -676,8 +702,15 @@ function endPanelDrag(e) {
     panelDrag = null;
     stepSheet.classList.remove('dragging');
 }
-stepSheetHeader.addEventListener('pointerup', endPanelDrag);
-stepSheetHeader.addEventListener('pointercancel', endPanelDrag);
+stepSheet.addEventListener('pointerup', endPanelDrag);
+stepSheet.addEventListener('pointercancel', endPanelDrag);
+
+// The step list changes the sheet's height; keep the stored offset and
+// re-clamp it so the visible part does not change by itself (FR-P-03).
+new ResizeObserver(() => {
+    if (stepSheet.hidden || !isPhoneLayout() || panelDown === 0) return;
+    showDown();
+}).observe(stepSheet);
 
 if (solverSelect) {
     solverSelect.addEventListener('change', () => {

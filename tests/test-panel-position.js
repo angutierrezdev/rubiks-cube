@@ -6,8 +6,10 @@
 // (ADRs 0004-0009). Every rule that keeps it reachable lives in this module,
 // so these cases are the whole placement policy in one place.
 
+const fs = require('fs');
+const path = require('path');
 const PanelPosition = require('../src/controllers/panelPosition.js');
-const { clampWide } = PanelPosition;
+const { clampWide, clampDown, PHONE_QUERY } = PanelPosition;
 
 let passed = 0;
 let failed = 0;
@@ -58,6 +60,26 @@ const out = clampWide(input, PANEL, VIEW, MIN_Y);
 check('the input position is not mutated', input.x === -50 && input.y === 900,
     `input became ${JSON.stringify(input)}`);
 check('a new object is returned', out !== input);
+
+console.log('clampDown (phone sheet, ADR 0006)');
+
+const SHEET = { height: 400, headerHeight: 70 };
+check('resting stays resting', clampDown(0, SHEET) === 0);
+check('an in-range offset is kept', clampDown(120, SHEET) === 120);
+check('dragging above rest is refused: negative becomes 0',
+    clampDown(-40, SHEET) === 0, `got ${clampDown(-40, SHEET)}`);
+check('sliding down stops with only the header visible',
+    clampDown(1000, SHEET) === 330, `got ${clampDown(1000, SHEET)}`);
+check('a sheet shorter than its header cannot slide',
+    clampDown(50, { height: 40, headerHeight: 70 }) === 0);
+
+console.log('Phone layout query (ADR 0007)');
+
+check('PHONE_QUERY is narrow-or-short',
+    PHONE_QUERY === '(max-width: 600px), (max-height: 500px)', `got "${PHONE_QUERY}"`);
+const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'styles.css'), 'utf8');
+check('src/styles.css uses PHONE_QUERY verbatim for the step panel',
+    css.includes(`@media ${PHONE_QUERY}`), 'query missing from styles.css');
 
 console.log(`\n${passed} passed, ${failed} failed\n`);
 process.exit(failed === 0 ? 0 : 1);
