@@ -783,6 +783,36 @@ function placePanel() {
     }
 }
 
+// ---- Keyboard (ADR 0010, FR-K-02) ----
+// With the header focused, arrows move the panel 16px through the same
+// clamps as a drag and save like a drag end. Phone: Up/Down only.
+const PANEL_KEY_STEP = 16;
+const PANEL_KEY_DELTAS = {
+    ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]
+};
+
+stepSheetHeader.addEventListener('keydown', (e) => {
+    if (e.target !== stepSheetHeader) return;
+    const delta = PANEL_KEY_DELTAS[e.key];
+    if (!delta) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const m = panelMetrics();
+    if (isPhoneLayout()) {
+        if (delta[1] === 0) return;
+        panelDown = PanelPosition.clampDown(
+            PanelPosition.clampDown(panelDown, m.panel) + delta[1] * PANEL_KEY_STEP, m.panel);
+        showDown();
+        saveStoredPosition({ down: panelDown });
+    } else {
+        const pos = PanelPosition.clampWide(
+            { x: m.rect.left + delta[0] * PANEL_KEY_STEP, y: m.rect.top + delta[1] * PANEL_KEY_STEP },
+            m.panel, m.viewport, m.minY);
+        applyWidePosition(pos);
+        saveStoredPosition(pos);
+    }
+});
+
 // Fires on rotation too; a layout switch picks up that layout's own field.
 window.addEventListener('resize', placePanel);
 
