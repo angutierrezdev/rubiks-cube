@@ -30,7 +30,7 @@ prd: docs/lifecycle/steps-panel-drag/PRD-steps-panel-drag.md
   - `down` is a finite number ≥ 0, else `null`.
 - `null`, non-JSON input or a non-object returns `{wide: null, down: null}`.
 - A `null` field means the default position for that layout: bottom-centre
-  on wide (ADR 0008), resting (`down = 0`) on phone.
+  on wide (ADR 0003), resting (`down = 0`) on phone.
 
 **FR-S-03 — restored on open, re-clamped on resize**
 

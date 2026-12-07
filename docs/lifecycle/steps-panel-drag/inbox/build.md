@@ -9,10 +9,10 @@ Drained into `PRD-steps-panel-drag.md` on 2026-12-07. The items came from the
 
 **Focus after reset** → FR-R-03 (US-5), focus moves to `#step-sheet-close`.
 
-**Keyboard operation** → decided in ADR 0010 (arrows + Escape), then
+**Keyboard operation** → decided in ADRs 0002 (Escape) and 0003 (arrows), then
 FR-C-03 (US-1) and FR-K-01/02 (US-6).
 
 **Panel width** → decided by the owner: 440px, unchanged from
-`src/styles.css`; recorded in ADR 0010's consequences and FR-D-05.
+`src/styles.css`; FR-D-05.
 
 **Phone ↺ when nothing is saved** → FR-R-02 (US-5), `aria-disabled`.

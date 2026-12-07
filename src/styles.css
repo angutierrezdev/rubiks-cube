@@ -549,8 +549,8 @@ button:disabled {
     display: none;
 }
 
-/* Phone layout (ADR 0007, PanelPosition.PHONE_QUERY): a full-width bottom
-   sheet with a grip bar that only slides down (ADR 0006). */
+/* Phone layout (ADR 0004, PanelPosition.PHONE_QUERY): a full-width bottom
+   sheet with a grip bar that only slides down (ADR 0003). */
 @media (max-width: 600px), (max-height: 500px) {
     #step-sheet {
         left: 0;

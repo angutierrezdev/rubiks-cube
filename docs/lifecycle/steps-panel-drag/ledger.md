@@ -8,10 +8,10 @@ adopted: false
 gates:
   problem:
     status: done
-    artifact: [docs/decisions/0001-step-panel-must-stop-hiding-the-cube.md, docs/decisions/0002-step-panel-drag-non-goals.md]
+    artifact: [docs/decisions/0001-step-panel-must-stop-hiding-the-cube.md]
   architecture:
     status: done
-    artifact: [docs/decisions/0003-step-panel-closes-only-explicitly.md, docs/decisions/0004-step-panel-position-one-per-device-clamped.md, docs/decisions/0005-phone-sheet-drags-vertically.md, docs/decisions/0006-phone-sheet-stores-slide-down-offset.md, docs/decisions/0007-phone-layout-is-narrow-or-short.md, docs/decisions/0008-wide-default-stays-bottom-centre.md, docs/decisions/0009-panel-stays-below-top-controls.md, docs/decisions/0010-keyboard-moves-and-escape-closes-panel.md]
+    artifact: [docs/decisions/0002-step-panel-closes-only-explicitly.md, docs/decisions/0003-step-panel-position-model.md, docs/decisions/0004-phone-layout-is-narrow-or-short.md]
   platform: { status: skipped, reason: ships with the existing GitHub Pages PWA }
   prototype:
     status: done
@@ -27,4 +27,4 @@ artifacts:
 
 Make the "Solve step by step" panel draggable so it stops hiding the cube
 during practice, remembering its position per device, with a reset to default.
-See ADRs 0001 and 0002.
+See ADR 0001.

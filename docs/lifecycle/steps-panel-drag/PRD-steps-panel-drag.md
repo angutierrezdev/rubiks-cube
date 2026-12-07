@@ -13,20 +13,20 @@ the lower half of the cube while a step is being practised. Today the panel
 gets closed to see the cube, losing the instructions exactly when they are
 needed (ADR 0001). Worse, any touch on the cube already closes it, because a
 `pointerdown` outside the panel dismisses it (`src/app.js:624`), so even a
-moved panel would not survive practice (ADR 0003).
+moved panel would not survive practice (ADR 0002).
 
 This epic makes the panel draggable and remembers its position per device in
 `localStorage` (the browser's local storage). There are two layouts:
 
 - **Wide layout** (tablet and desktop): a 440px floating panel, dragged on
   both axes by its whole header (⠿). It stays below the top controls
-  (ADR 0009), and its default is bottom-centre (ADR 0008).
-- **Phone layout** (`(max-width: 600px), (max-height: 500px)`, ADR 0007): a
+  and its default is bottom-centre (ADR 0003).
+- **Phone layout** (`(max-width: 600px), (max-height: 500px)`, ADR 0004): a
   full-width bottom sheet with a grip bar. It only slides down from its
-  resting position, and that offset is what is stored (ADRs 0005, 0006).
+  resting position, and that offset is what is stored (ADRs 0003, 0004).
 
-Both layouts get a reset to default (ADR 0002) and keyboard operation
-(ADR 0010). The accepted layout is the A+B prototype,
+Both layouts get a reset to default (ADR 0001) and keyboard operation
+(ADRs 0002, 0003). The accepted layout is the A+B prototype,
 `docs/lifecycle/steps-panel-drag/prototypes/step-panel-drag.html`.
 
 **Success (ADR 0001):** on the tablet and on the desktop, a full step can be
@@ -35,15 +35,15 @@ where it was left on that device.
 
 ## Out of scope
 
-- **Syncing the position across devices.** Each device keeps its own (ADR 0002).
-- **Resizing, minimising or collapsing the panel.** Not the recorded problem (ADR 0002).
+- **Syncing the position across devices.** Each device keeps its own (ADR 0001).
+- **Resizing, minimising or collapsing the panel.** Not the recorded problem (ADR 0001).
 - **Making Controls, Debug or the status panel draggable.** None of them hides
-  the cube (ADR 0002).
-- **One position per orientation.** Rejected in ADR 0004.
-- **Raising the phone sheet above its natural height.** Rejected in ADR 0006.
-- **A different default position on wide screens.** Rejected in ADR 0008.
+  the cube (ADR 0001).
+- **One position per orientation.** Rejected in ADR 0003.
+- **Raising the phone sheet above its natural height.** Rejected in ADR 0003.
+- **A different default position on wide screens.** Rejected in ADR 0003.
 - **Changing the other `max-width: 600px` rules in `src/styles.css`.** Only the
-  step panel moves to the ADR 0007 query.
+  step panel moves to the ADR 0004 query.
 
 ## Components
 
@@ -200,7 +200,7 @@ component boundary, so this PRD carries no requirement graph.
   - `down` is a finite number ≥ 0, else `null`.
 - `null`, non-JSON input or a non-object returns `{wide: null, down: null}`.
 - A `null` field means the default position for that layout: bottom-centre
-  on wide (ADR 0008), resting (`down = 0`) on phone.
+  on wide (ADR 0003), resting (`down = 0`) on phone.
 
 **FR-S-03 — restored on open, re-clamped on resize**
 
@@ -276,7 +276,7 @@ test that must catch it and the mutation it must catch:
 - **FR-D-04 bounds.** A suite that only feeds in-bounds positions passes for a
   `clampWide` that returns its input. Feed positions past every edge.
   Mutation: `return {...position}`.
-- **FR-D-04 / ADR 0009 `minY`.** Tests with `minY = 0` pass for a function
+- **FR-D-04 / ADR 0003 `minY`.** Tests with `minY = 0` pass for a function
   that ignores `minY`. Use a non-zero `minY` (e.g. 120) with `y` below it.
   Mutation: replace `minY` with `0`.
 - **FR-D-04 header height.** Clamping `y` against the panel's full height

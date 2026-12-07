@@ -619,7 +619,7 @@ stepSheetClose.addEventListener('click', () => {
     stepSheet.hidden = true;
 });
 
-// ---- Draggable step panel (ADRs 0004-0009) ----
+// ---- Draggable step panel (ADR 0003) ----
 // PanelPosition decides where the panel may sit; this code only measures the
 // DOM and applies the result.
 const stepSheetHeader = document.getElementById('step-sheet-header');
@@ -628,7 +628,7 @@ const controlsPanel = document.getElementById('controls');
 const PANEL_DRAG_THRESHOLD = 6; // px before a press becomes a drag (FR-D-02)
 const phoneLayoutQuery = window.matchMedia(PanelPosition.PHONE_QUERY);
 let panelDrag = null;
-let panelDown = 0; // phone layout: px slid down from rest (ADR 0006)
+let panelDown = 0; // phone layout: px slid down from rest (ADR 0003)
 
 function isPhoneLayout() {
     return phoneLayoutQuery.matches;
@@ -715,7 +715,7 @@ function endPanelDrag(e) {
 stepSheet.addEventListener('pointerup', endPanelDrag);
 stepSheet.addEventListener('pointercancel', endPanelDrag);
 
-// ---- Per-device memory (ADR 0004, FR-S-01..03) ----
+// ---- Per-device memory (ADR 0003, FR-S-01..03) ----
 // Only this device's localStorage; written at drag end, never while
 // dragging and never by a re-clamp.
 function readStoredPosition() {
@@ -783,7 +783,7 @@ function placePanel() {
     }
 }
 
-// ---- Keyboard (ADR 0010, FR-K-02) ----
+// ---- Keyboard (ADR 0003, FR-K-02) ----
 // With the header focused, arrows move the panel 16px through the same
 // clamps as a drag and save like a drag end. Phone: Up/Down only.
 const PANEL_KEY_STEP = 16;
@@ -2517,7 +2517,7 @@ function getOrientedMove(key, isPrime) {
 
 // Keyboard controls
 document.addEventListener('keydown', (e) => {
-    // Escape closes the step panel wherever focus is (ADR 0010).
+    // Escape closes the step panel wherever focus is (ADR 0002).
     if (e.key === 'Escape' && !stepSheet.hidden) {
         stepSheet.hidden = true;
         return;

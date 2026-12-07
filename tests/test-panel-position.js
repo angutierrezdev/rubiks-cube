@@ -3,7 +3,7 @@
 // Exits non-zero on any failure so it can gate CI/deploys.
 //
 // The step panel can be dragged and its position is remembered per device
-// (ADRs 0004-0009). Every rule that keeps it reachable lives in this module,
+// (ADR 0003). Every rule that keeps it reachable lives in this module,
 // so these cases are the whole placement policy in one place.
 
 const fs = require('fs');
@@ -32,7 +32,7 @@ function expectXY(label, got, x, y) {
 // clamp against the wrong height cannot pass by accident.
 const PANEL = { width: 440, headerHeight: 52 };
 const VIEW = { width: 1280, height: 800 };
-const MIN_Y = 120; // bottom edge of #controls (ADR 0009)
+const MIN_Y = 120; // bottom edge of #controls (ADR 0003)
 
 console.log('\nclampWide\n');
 
@@ -61,7 +61,7 @@ check('the input position is not mutated', input.x === -50 && input.y === 900,
     `input became ${JSON.stringify(input)}`);
 check('a new object is returned', out !== input);
 
-console.log('clampDown (phone sheet, ADR 0006)');
+console.log('clampDown (phone sheet, ADR 0003)');
 
 const SHEET = { height: 400, headerHeight: 70 };
 check('resting stays resting', clampDown(0, SHEET) === 0);
@@ -73,7 +73,7 @@ check('sliding down stops with only the header visible',
 check('a sheet shorter than its header cannot slide',
     clampDown(50, { height: 40, headerHeight: 70 }) === 0);
 
-console.log('Phone layout query (ADR 0007)');
+console.log('Phone layout query (ADR 0004)');
 
 check('PHONE_QUERY is narrow-or-short',
     PHONE_QUERY === '(max-width: 600px), (max-height: 500px)', `got "${PHONE_QUERY}"`);
