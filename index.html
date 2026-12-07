@@ -180,7 +180,10 @@
       if ('serviceWorker' in navigator) {
         // Register service worker
         window.addEventListener('load', () => {
-          navigator.serviceWorker.register('sw.js')
+          // updateViaCache 'none': sw.js and the version.js it imports always
+          // come from the network. GitHub Pages serves both with max-age=600,
+          // and a stale version.js names the new cache after the old version.
+          navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
             .then(registration => {
               console.log('ServiceWorker registered:', registration);
               

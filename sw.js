@@ -4,7 +4,8 @@
 importScripts('version.js');
 
 const VERSION = APP_VERSION;
-const CACHE_NAME = `rubiks-cube-v${VERSION}`;
+const CACHE_PREFIX = 'rubiks-cube-';
+const CACHE_NAME = `${CACHE_PREFIX}v${VERSION}`;
 // Derive base path from SW location (e.g. '' for user site, '/rubiks-cube' for project site)
 const BASE = self.location.pathname.replace(/\/sw\.js$/i, '') || '';
 const urlsToCache = [
@@ -46,7 +47,10 @@ self.addEventListener('install', event => {
     caches.open(CACHE_NAME)
       .then(cache => {
         console.log('[ServiceWorker] Caching app shell');
-        return cache.addAll(urlsToCache);
+        // cache: 'reload' skips the HTTP cache. Without it a visit in the
+        // last ten minutes (Pages' max-age) hands this new version the
+        // previous build's files, and they stay until the next release.
+        return cache.addAll(urlsToCache.map(url => new Request(url, { cache: 'reload' })));
       })
       .then(() => self.skipWaiting()) // Activate immediately
   );
@@ -59,7 +63,9 @@ self.addEventListener('activate', event => {
     caches.keys().then(cacheNames => {
       return Promise.all(
         cacheNames.map(cacheName => {
-          if (cacheName !== CACHE_NAME) {
+          // The origin is shared with every other app on this github.io
+          // account, and so is CacheStorage: only ever delete our own caches.
+          if (cacheName.startsWith(CACHE_PREFIX) && cacheName !== CACHE_NAME) {
             console.log('[ServiceWorker] Deleting old cache:', cacheName);
             return caches.delete(cacheName);
           }
