@@ -17,7 +17,7 @@ gates:
     status: done
     evidence: { path: [docs/lifecycle/steps-panel-drag/prototypes/step-panel-drag.html] }
   theme: { status: skipped, reason: reuses the existing step panel styling }
-  build: { status: pending }
+  build: { status: done, evidence: { cmd: "/Users/angel/.nvm/versions/node/v22.23.1/bin/node tests/test-panel-position.js" }, note: "PR #48 merged; verified by hand on iPad 2026-12-08" }
   ship: { status: skipped, reason: ships through the repo's GitHub Pages deploy }
 artifacts:
   prd: docs/lifecycle/steps-panel-drag/PRD-steps-panel-drag.md
