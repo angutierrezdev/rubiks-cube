@@ -87,8 +87,8 @@ One component, the static web app. Two new pure modules, both testable in Node:
 
 **FR-P-02 — it hides only what it replaces**
 
-- Bottom right hides Debug Info; top right hides the Controls help; left hides
-  neither.
+- Debug Info and the Controls help are hidden while the diagram would cover
+  them, and shown otherwise.
 
 ## US-4 — The new files reach production
 

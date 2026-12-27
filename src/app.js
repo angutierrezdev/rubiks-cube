@@ -2410,6 +2410,8 @@ function checkCubieInvariant() {
 // events, so a drag that starts on it still reaches the cube.
 const graphSwitch = document.getElementById('graphSwitch');
 const graphPanel = document.getElementById('graph-panel');
+// Reference panels that step aside when the diagram lands on them.
+const graphYieldingPanels = ['debug-panel', 'instructions'].map(id => document.getElementById(id));
 const graphView = new GraphView(document.getElementById('graph-svg'));
 let graphEnabled = false;
 try {
@@ -2434,20 +2436,23 @@ function placeGraph() {
     const visible = graphVisible();
     graphSwitch.setAttribute('aria-checked', String(graphEnabled));
     graphPanel.hidden = !visible;
-    let spotName = '';
+    // Bring them back first: a hidden panel has no box to measure.
+    graphYieldingPanels.forEach(panel => panel.classList.remove('under-graph'));
     if (visible) {
         const spot = GraphPlacement.choose(
             { width: window.innerWidth, height: window.innerHeight },
             controlsPanel.getBoundingClientRect(),
             stepSheet.hidden ? null : stepSheet.getBoundingClientRect());
-        spotName = spot.name;
         graphPanel.style.left = `${spot.left}px`;
         graphPanel.style.top = `${spot.top}px`;
         graphPanel.style.width = `${spot.size}px`;
         graphPanel.style.height = `${spot.size}px`;
+        // The spot, not graphPanel's own box, which may still be sliding there.
+        const box = { left: spot.left, top: spot.top, width: spot.size, height: spot.size };
+        graphYieldingPanels
+            .filter(panel => GraphPlacement.overlapArea(box, panel.getBoundingClientRect()) > 0)
+            .forEach(panel => panel.classList.add('under-graph'));
     }
-    // styles.css hides the info panel whose corner the diagram is using.
-    document.body.dataset.graphSpot = spotName;
 }
 
 graphSwitch.addEventListener('click', () => {

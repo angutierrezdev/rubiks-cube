@@ -1,7 +1,7 @@
 // Sticker Graph Module
 // The cube drawn flat: every layer is a circle and every sticker is the point
 // where two circles cross. Pure geometry (no THREE.js, no DOM) so it can be
-// checked with `node tests/test-sticker-graph.js`.
+// checked with `node tests/test-graph-view.js`.
 //
 // Each axis owns three concentric circles, one per layer. The three centers
 // form an equilateral triangle whose side equals the middle radius, so two

@@ -252,10 +252,20 @@ button:disabled {
     stroke: #111;
     stroke-width: 1.5;
 }
-/* The diagram takes the corner of a reference panel, which steps aside. */
-body[data-graph-spot="bottom-right"] #debug-panel,
-body[data-graph-spot="top-right"] #instructions {
+/* A reference panel the diagram would cover steps aside instead. */
+.under-graph {
     display: none;
+}
+@media (forced-colors: active) {
+    .switch-track {
+        border: 1px solid ButtonText;
+    }
+    .switch-track::after {
+        top: 2px;
+        left: 2px;
+        background: ButtonText;
+        forced-color-adjust: none;
+    }
 }
 @media (prefers-reduced-motion: reduce) {
     #graph-panel,
