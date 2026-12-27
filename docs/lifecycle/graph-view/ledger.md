@@ -18,7 +18,7 @@ gates:
     evidence: { path: [docs/lifecycle/graph-view/prototypes/graph-view.html] }
     note: "the reading test has no recorded result yet; see inbox/prototype.md"
   theme: { status: skipped, reason: the look was set by the reference image in ADR 0005 }
-  build: { status: pending, evidence: { cmd: "/Users/angel/.nvm/versions/node/v22.23.1/bin/node tests/test-graph-view.js" } }
+  build: { status: done, evidence: { cmd: "/Users/angel/.nvm/versions/node/v22.23.1/bin/node tests/test-graph-view.js" }, note: "PRs #51 and #52 merged, v1.10.0 live 2026-12-27; success criterion of ADR 0005 not yet tried on the real tablet and desktop" }
   ship: { status: skipped, reason: ships through the repo's GitHub Pages deploy }
 artifacts:
   prd: docs/lifecycle/graph-view/PRD-graph-view.md
