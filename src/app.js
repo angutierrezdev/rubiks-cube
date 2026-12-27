@@ -2603,7 +2603,10 @@ document.addEventListener('keydown', (e) => {
     if (validMoves.includes(key)) {
         e.preventDefault();
         const moveName = getOrientedMove(key, e.shiftKey);
-        if (moveName) {
+        // Refused while the user is dragging a face or it is still snapping:
+        // two turns sharing cubies would leave the meshes and the logical
+        // state disagreeing for good. Keys still queue behind animated moves.
+        if (moveName && requestTurn(TurnArbiter.TURN_SOURCES.PROGRAMMATIC).allowed) {
             executeMove(moveName, true);
         }
     }

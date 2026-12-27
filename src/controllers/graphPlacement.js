@@ -29,7 +29,7 @@ const GraphPlacement = (function () {
     }
 
     // The places the diagram may take, in order of preference.
-    // `controls` is { left, bottom }, the box of the top-left buttons.
+    // `controls` is { left, top, width, height, bottom }, the top-left buttons.
     function spots(viewport, controls) {
         const size = panelSize(viewport);
         const right = viewport.width - size - MARGIN;
@@ -40,13 +40,15 @@ const GraphPlacement = (function () {
         ];
     }
 
-    // First spot the step panel leaves free. When every spot is partly
+    // First spot clear of the step panel and the controls. When every spot is partly
     // covered, the least covered one; ties keep the order of preference.
     // `stepPanel` is { left, top, width, height }, or null when it is closed.
     function choose(viewport, controls, stepPanel) {
-        const covered = spot => stepPanel
-            ? overlapArea({ left: spot.left, top: spot.top, width: spot.size, height: spot.size }, stepPanel)
-            : 0;
+        const inTheWay = stepPanel ? [stepPanel, controls] : [controls];
+        const covered = spot => {
+            const box = { left: spot.left, top: spot.top, width: spot.size, height: spot.size };
+            return inTheWay.reduce((area, panel) => area + overlapArea(box, panel), 0);
+        };
         return spots(viewport, controls).reduce((best, spot) =>
             covered(spot) < covered(best) ? spot : best);
     }

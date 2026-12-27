@@ -8,6 +8,9 @@ const { CubeState } = require('../src/core/cubeState.js');
 const GraphPlacement = require('../src/controllers/graphPlacement.js');
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
+
+const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
 let passed = 0;
 let failed = 0;
@@ -98,7 +101,7 @@ for (const axis of Graph.AXES) {
 
 // ---- Placement ----
 // Controls and step panel sizes as measured in the app on each screen.
-const controls = { left: 20, bottom: 178 };
+const controls = { left: 20, top: 20, width: 379, height: 148, bottom: 168 };
 const screens = {
     tabletPortrait: { viewport: { width: 768, height: 1024 }, sheet: { width: 440, height: 494 }, start: 'top-right' },
     tabletLandscape: { viewport: { width: 1024, height: 768 }, sheet: { width: 440, height: 422 }, start: 'bottom-right' },
@@ -134,8 +137,78 @@ for (const [name, { viewport, sheet, start }] of Object.entries(screens)) {
     check(`${name}: never more than 15% covered`, worst <= 0.15, `${(worst * 100).toFixed(1)}%`);
 }
 
+// A narrow window that still gets the wide layout: top right would run under
+// the controls.
+{
+    const viewport = { width: 610, height: 900 };
+    const sheet = { left: 85, top: 390, width: 440, height: 494 };
+    const spot = GraphPlacement.choose(viewport, controls, sheet);
+    check('narrow window: does not run under the controls',
+        GraphPlacement.overlapArea(asBox(spot), controls) === 0, spot.name);
+}
+
+// ---- Wiring: the real cube.js and graphView.js, with just enough browser ----
+{
+    let now = 0;
+    const frames = [];
+    const makeCircle = () => {
+        const classes = new Set();
+        const attrs = {};
+        return {
+            attrs, style: {}, classes,
+            setAttribute: (k, v) => { attrs[k] = v; },
+            classList: { add: c => classes.add(c), remove: c => classes.delete(c) }
+        };
+    };
+    const sandbox = {
+        window: {}, console, Math,
+        Date: { now: () => now },
+        requestAnimationFrame: f => frames.push(f),
+        THREE: { Group: function () { this.rotation = {}; } },
+        document: { createElementNS: makeCircle }
+    };
+    vm.createContext(sandbox);
+    ['src/core/cubeState.js', 'src/core/cube.js', 'src/core/stickerGraph.js', 'src/rendering/graphView.js']
+        .forEach(f => vm.runInContext(read(f), sandbox, { filename: f }));
+    // Classic scripts see window's properties as globals.
+    Object.assign(sandbox, sandbox.window);
+
+    // No meshes: only the turn bookkeeping is under test.
+    const cube = new sandbox.window.RubiksCube({ add() {}, remove() {} });
+    const circles = [];
+    const view = new sandbox.window.GraphView({ appendChild: c => circles.push(c) });
+    const highlighted = () => circles.filter(c => c.classes.has('active')).length;
+
+    check('no turn at rest', cube.activeTurn === null);
+    view.update(cube.state, cube.activeTurn);
+    const dots = circles.filter(c => c.attrs.class === 'graph-dot');
+    check('9 rings and 54 dots are drawn', circles.length === 63 && dots.length === 54);
+
+    const palette = vm.runInContext('GRAPH_COLORS', sandbox);
+    const stickers = [];
+    cube.state.cubies.forEach(c => c.stickers.forEach(s => stickers.push(s)));
+    check('every dot has its sticker\'s color', dots.every((d, i) => d.style.fill === palette[stickers[i].color]));
+    check('six different colors', new Set(Object.values(palette)).size === 6);
+
+    for (const direction of [1, -1]) {
+        cube.rotateFace('x', 1, direction, false, null, 200);
+        now += 100;
+        frames.shift()();
+        const turn = cube.activeTurn;
+        check(`turn ${direction}: exposed while it animates`, turn && turn.axis === 'x' && turn.layer === 1);
+        check(`turn ${direction}: angle has the turn's sign and size`,
+            turn && turn.angle * direction > 0 && Math.abs(turn.angle) < QUARTER, turn && `${turn.angle}`);
+        view.update(cube.state, turn);
+        check(`turn ${direction}: one ring highlighted`, highlighted() === 1);
+        now += 200;
+        frames.shift()();
+        check(`turn ${direction}: cleared once the state has it`, cube.activeTurn === null);
+        view.update(cube.state, cube.activeTurn);
+        check(`turn ${direction}: highlight gone`, highlighted() === 0);
+    }
+}
+
 // ---- Shipping: a file missing from any of these lists breaks production ----
-const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 for (const f of ['src/core/stickerGraph.js', 'src/rendering/graphView.js', 'src/controllers/graphPlacement.js']) {
     check(`${f} is loaded by index.html before app.js`,
         read('index.html').includes(`src="${f}"`) && read('index.html').indexOf(f) < read('index.html').indexOf('src/app.js'));
