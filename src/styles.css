@@ -178,6 +178,93 @@ button:disabled {
     box-shadow: 0 4px 15px rgba(136, 84, 208, 0.4);
 }
 
+/* Graph view (ADR 0006): the switch, and the look-only diagram panel. */
+#graphSwitch {
+    align-self: flex-start;
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 0 14px;
+    background: rgba(0, 0, 0, 0.7);
+    color: white;
+    font-size: 0.9375rem;
+    letter-spacing: 0;
+    text-transform: none;
+}
+.switch-track {
+    position: relative;
+    width: 40px;
+    height: 22px;
+    border-radius: 11px;
+    background: #6b7080;
+    transition: background 0.15s ease;
+}
+.switch-track::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: white;
+    transition: transform 0.15s ease;
+}
+#graphSwitch[aria-checked="true"] .switch-track {
+    background: #177c73;
+}
+#graphSwitch[aria-checked="true"] .switch-track::after {
+    transform: translateX(18px);
+}
+#graphSwitch:focus-visible {
+    outline: 2px solid #4ecdc4;
+    outline-offset: 2px;
+}
+#graph-panel {
+    position: fixed;
+    z-index: 90;
+    background: #fdfcf7;
+    border-radius: 14px;
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.4);
+    pointer-events: none;
+    transition: left 0.25s ease, top 0.25s ease;
+}
+#graph-panel[hidden] {
+    display: none;
+}
+#graph-svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+.graph-ring {
+    fill: none;
+    stroke: #8d8d8d;
+    stroke-width: 1;
+}
+.graph-ring.active {
+    stroke: #111;
+    stroke-width: 2.6;
+}
+.graph-dot {
+    stroke: #111;
+    stroke-width: 1.5;
+}
+/* The diagram takes the corner of a reference panel, which steps aside. */
+body[data-graph-spot="bottom-right"] #debug-panel,
+body[data-graph-spot="top-right"] #instructions {
+    display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+    #graph-panel,
+    .switch-track,
+    .switch-track::after {
+        transition: none;
+    }
+}
+
 /* Step-by-step bottom sheet */
 #step-sheet {
     position: fixed;
@@ -552,6 +639,11 @@ button:disabled {
 /* Phone layout (ADR 0004, PanelPosition.PHONE_QUERY): a full-width bottom
    sheet with a grip bar that only slides down (ADR 0003). */
 @media (max-width: 600px), (max-height: 500px) {
+    /* No graph view on phones (ADR 0005). */
+    #graphSwitch,
+    #graph-panel {
+        display: none;
+    }
     #step-sheet {
         left: 0;
         right: 0;

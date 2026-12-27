@@ -2405,10 +2405,76 @@ function checkCubieInvariant() {
     );
 }
 
+// ---- Graph view (ADR 0005, ADR 0006) ----
+// An optional flat drawing of the cube. Look-only: it never takes pointer
+// events, so a drag that starts on it still reaches the cube.
+const graphSwitch = document.getElementById('graphSwitch');
+const graphPanel = document.getElementById('graph-panel');
+const graphView = new GraphView(document.getElementById('graph-svg'));
+let graphEnabled = false;
+try {
+    graphEnabled = localStorage.getItem(GraphPlacement.STORAGE_KEY) === 'on';
+} catch (e) { /* storage unavailable: starts off, like a first visit */ }
+
+function graphVisible() {
+    return graphEnabled && !isPhoneLayout();
+}
+
+// The turn on screen right now, whichever path is driving it. A finished turn
+// leaves these the moment the logical state takes it in, so the drawing never
+// counts one twice.
+function getLiveTurn() {
+    return touchState.rotationContext
+        || modifierKeyState.rotationContext
+        || pendingSettlements[0]
+        || rubiksCube.activeTurn;
+}
+
+function placeGraph() {
+    const visible = graphVisible();
+    graphSwitch.setAttribute('aria-checked', String(graphEnabled));
+    graphPanel.hidden = !visible;
+    let spotName = '';
+    if (visible) {
+        const spot = GraphPlacement.choose(
+            { width: window.innerWidth, height: window.innerHeight },
+            controlsPanel.getBoundingClientRect(),
+            stepSheet.hidden ? null : stepSheet.getBoundingClientRect());
+        spotName = spot.name;
+        graphPanel.style.left = `${spot.left}px`;
+        graphPanel.style.top = `${spot.top}px`;
+        graphPanel.style.width = `${spot.size}px`;
+        graphPanel.style.height = `${spot.size}px`;
+    }
+    // styles.css hides the info panel whose corner the diagram is using.
+    document.body.dataset.graphSpot = spotName;
+}
+
+graphSwitch.addEventListener('click', () => {
+    graphEnabled = !graphEnabled;
+    try {
+        localStorage.setItem(GraphPlacement.STORAGE_KEY, graphEnabled ? 'on' : 'off');
+    } catch (e) { /* storage unavailable: the choice just isn't remembered */ }
+    placeGraph();
+});
+
+// Opening, closing, moving or resetting the step panel all show up as a change
+// to one of these attributes. While it is being dragged the diagram waits, so
+// it moves once, on drop.
+new MutationObserver(() => {
+    if (!panelDrag) placeGraph();
+}).observe(stepSheet, { attributes: true, attributeFilter: ['hidden', 'style', 'class'] });
+new ResizeObserver(() => {
+    if (!panelDrag) placeGraph();
+}).observe(stepSheet);
+window.addEventListener('resize', placeGraph);
+placeGraph();
+
 // Animation loop
 function render() {
     requestAnimationFrame(render);
     checkCubieInvariant();
+    if (graphVisible()) graphView.update(rubiksCube.state, getLiveTurn());
     renderer.render(scene, camera);
 }
 

@@ -35,3 +35,6 @@ jobs:
 
       - name: Run panel position tests
         run: node tests/test-panel-position.js
+
+      - name: Run graph view tests
+        run: node tests/test-graph-view.js

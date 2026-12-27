@@ -48,6 +48,8 @@ class RubiksCube {
         this.animationQueue = [];
         this.state = typeof CubeState !== 'undefined' ? new CubeState() : null;
         this.speedMultiplier = 1;
+        // The turn rotateFace is animating, for views that draw it: { axis, layer, angle }
+        this.activeTurn = null;
     }
 
     /**
@@ -194,6 +196,7 @@ class RubiksCube {
         }
 
         this.isAnimating = true;
+        this.activeTurn = { axis, layer, angle: 0 };
         const faceCubies = this.getCubiesOnFace(axis, layer);
 
         const rotationGroup = new THREE.Group();
@@ -217,6 +220,7 @@ class RubiksCube {
             lastFrameTime = now;
             const eased = 1 - Math.pow(1 - progress, 3);
             const currentAngle = angle * eased;
+            this.activeTurn.angle = currentAngle;
             
             switch (axis) {
                 case 'x': rotationGroup.rotation.x = currentAngle; break;
@@ -254,6 +258,7 @@ class RubiksCube {
                 if (this.state) {
                     this.state.applyRotation(axis, layer, direction);
                 }
+                this.activeTurn = null;
 
                 if (record) {
                     this.moveHistory.push({ axis, layer, direction });
