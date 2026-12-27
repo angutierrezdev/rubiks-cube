@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vista de grafo del cubo</title>
+<meta name="claude:search" content="Prototype bench for a flat graph view of a Rubik's cube: nine circles and 54 sticker dots moving in sync with a 3D cube. Compare three placements in tablet and desktop frames, drag the steps panel and see the diagram change corner, make turns, and run a timed reading test of diagram versus rotating the cube. Dark navy app mock with a light diagram card.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#16161a);--ink:light-dark(#1a1a1a,#f2f2f5);--mute:light-dark(#5b6270,#a9afbb);--line:light-dark(#d9dce2,#34343c);--soft:light-dark(#f3f4f6,#212127);--hot:light-dark(#0b4fc4,#8fb4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;height:100dvh;min-height:560px;overflow-x:clip}
+header{padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center}
+h1{font-size:16px;margin:0}
+.set{display:flex;flex-wrap:wrap;gap:4px}
+header button{min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
+header button[aria-pressed=true]{border-color:var(--hot);color:var(--hot);font-weight:600}
+button:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+#info{padding:0 12px 6px;color:var(--mute);font-size:14px}
+#test{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;padding:8px 12px;background:var(--soft);border-block:1px solid var(--line);font-size:16px}
+#test[hidden]{display:none}
+#test i{display:inline-block;width:24px;height:24px;border-radius:5px;border:1.5px solid #111;vertical-align:-6px;margin-right:4px}
+#test .bad{color:light-dark(#b3201a,#ff9d94)}
+#stage{flex:1;min-height:0;position:relative;overflow:hidden;background:var(--soft)}
+
+/* Mock of the app. Placeholder palette: src/styles.css declares no custom
+   properties, so these values are copied by hand from its rules. */
+#app{--app-panel:rgba(0,0,0,.7);--app-teal:#4ecdc4;--card:#fdfcf7;--ring:#8d8d8d;--edge:#111;
+position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;color:#fff;background:linear-gradient(135deg,#1a1a2e,#16213e);font-family:Arial,sans-serif;font-size:14px;user-select:none;-webkit-user-select:none}
+#gl{position:absolute;inset:0;touch-action:none;cursor:grab}
+#gl canvas{display:block;width:100%!important;height:100%!important}
+.ctl{position:absolute;top:20px;left:20px;display:grid;gap:10px;z-index:2}
+.ctl div{display:flex;gap:10px}
+.b{padding:12px 24px;border:0;border-radius:8px;color:#fff;font:700 16px/1.2 Arial,sans-serif;letter-spacing:1px;text-transform:uppercase}
+button.b{cursor:pointer}
+.sel{flex:1;background:rgba(0,0,0,.6);text-transform:none;font-size:15px;padding:12px}
+#sw{justify-self:start;display:flex;align-items:center;gap:10px;min-height:44px;padding:0 14px;border:0;border-radius:8px;background:var(--app-panel);color:#fff;font:700 15px Arial,sans-serif;cursor:pointer}
+#sw span{width:40px;height:22px;border-radius:11px;background:#666;position:relative}
+#sw span::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}
+#sw[aria-checked=true] span{background:#177c73}#sw[aria-checked=true] span::after{transform:translateX(18px)}
+.box{position:absolute;background:var(--app-panel);border-radius:8px;padding:12px;pointer-events:none}
+.help{top:20px;right:20px;width:190px;line-height:1.75}
+.dbg{right:20px;bottom:20px;width:220px;line-height:2.1}
+.sts{left:20px;bottom:20px;width:290px;line-height:2.4}
+.frt{left:20px;bottom:152px}
+.frt i{display:inline-block;width:22px;height:22px;border:2px solid #fff;border-radius:4px;background:#00f;vertical-align:-6px;margin:0 6px}
+#graph{transition:left .25s,top .25s;position:absolute;background:var(--card);border-radius:14px;box-shadow:0 6px 22px rgba(0,0,0,.4);z-index:1}
+#graph[hidden],.box[hidden],#sheet[hidden]{display:none}
+#graph svg{display:block;width:100%;height:100%}
+.graph-ring{fill:none;stroke:var(--ring);stroke-width:1}
+.graph-ring.active{stroke:var(--edge);stroke-width:2.6}
+.graph-dot{stroke:var(--edge);stroke-width:1.5}
+.graph-dot.hit{stroke-width:4.5}
+#sheet{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);width:440px;max-width:100%;background:rgba(15,18,35,.95);border-radius:16px;padding:14px 16px;z-index:3;font-size:16px;line-height:1.4;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 -6px 24px rgba(0,0,0,.5)}
+#grab{cursor:grab;touch-action:none;font-weight:700;font-size:18px;min-height:44px;display:flex;align-items:center;gap:10px;flex:none}
+#sheet .list{overflow-y:auto;flex:1}#sheet .say{flex:none}#sheet p{margin:0;padding:8px 10px}#sheet .say{border-top:1px solid rgba(255,255,255,.2);margin-top:6px;padding-top:10px}#sheet .on{background:rgba(78,205,196,.15);border-radius:8px}
+@media(prefers-reduced-motion:reduce){#graph{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Vista de grafo</h1>
+  <div class="set" id="alts" role="group" aria-label="Alternativa"></div>
+  <div class="set" id="sizes" role="group" aria-label="Pantalla"></div>
+  <div class="set"><button id="one">Un giro</button><button id="steps" aria-pressed="true">Panel de pasos</button><button id="go">Probar lectura</button></div>
+</header>
+<div id="info"></div>
+<div id="test" role="status" hidden></div>
+<div id="stage">
+  <div id="app">
+    <div id="gl"></div>
+    <div class="ctl">
+      <div><button class="b" id="scr" style="background:linear-gradient(135deg,#c0392b,#a04000)">Scramble</button><span class="b" style="background:linear-gradient(135deg,#177c73,#27751e)">Solve</span><button class="b" id="res" style="background:linear-gradient(135deg,#2874a6,#0a5ca8)">Reset</button></div>
+      <div><span class="b sel">Layered Method</span><span class="b" style="background:linear-gradient(135deg,#8854d0,#6c33ad)">Steps</span></div>
+      <button id="sw" role="switch" aria-checked="true"><span></span>Graph view</button>
+    </div>
+    <div class="box help"><b>Controls</b><br>Drag to rotate view<br>Scroll to zoom<br>Click Scramble to mix<br>Click Solve to auto-solve<br><b>Keyboard</b><br>R, U, D, L, F, B moves<br>Shift + key for prime<br><b>Face swipe</b><br>⌘/Ctrl + drag</div>
+    <div class="box dbg"><b>Debug Info</b><br>Face: -<br>Color: -<br>Coordinates: -<br>Drag direction: -</div>
+    <div class="box frt">Front Face:<i></i><b>Blue</b></div>
+    <div class="box sts">Ready<br>Speed 1.0x<br>Zoom: 100%</div>
+    <div id="graph"><svg viewBox="-182 -196 364 364" role="img" aria-label="Los 54 stickers sobre nueve círculos"></svg></div>
+    <div id="sheet"><div id="grab"><span aria-hidden="true">⠿</span>Solve step by step</div><div class="list"><p>✓ Daisy</p><p>✓ White Cross</p><p class="on">▸ White Corners</p><p>Middle Layer</p><p>Yellow Cross</p><p>Orient Yellow Corners</p><p>Position Yellow Corners</p><p>Position Yellow Edges</p></div><p class="say"><b>White Corners</b><br>Put each white corner above its slot (between its two matching centers) and insert it.<br>R U R' · F' U' F · R F R2 F' R'</p></div>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script>
+// Logical Cube State Module
+// Pure JS model of the cube: 27 cubies with integer positions and sticker normals.
+// This is the source of truth for solvers; the Three.js meshes are only a view.
+// No DOM or Three.js dependencies so it can run headless under Node for tests.
+
+const STATE_COLORS = {
+    xPos: 'red',
+    xNeg: 'orange',
+    yPos: 'white',
+    yNeg: 'yellow',
+    zPos: 'blue',
+    zNeg: 'green'
+};
+
+/**
+ * Rotates an integer vector 90° * direction around an axis.
+ * Matches the Three.js convention used by RubiksCube.rotateFace
+ * (right-handed axes, angle = direction * PI/2).
+ */
+function rotateVec(v, axis, direction) {
+    const d = direction;
+    switch (axis) {
+        case 'x': return { x: v.x, y: -d * v.z, z: d * v.y };
+        case 'y': return { x: d * v.z, y: v.y, z: -d * v.x };
+        case 'z': return { x: -d * v.y, y: d * v.x, z: v.z };
+    }
+    return v;
+}
+
+/**
+ * CubeState - logical cube model.
+ * Each cubie: { x, y, z, stickers: [{ nx, ny, nz, color }] }
+ * Positions and normals use integer coordinates in {-1, 0, 1}.
+ */
+class CubeState {
+    constructor() {
+        this.reset();
+    }
+
+    reset() {
+        this.cubies = [];
+        for (let x = -1; x <= 1; x++) {
+            for (let y = -1; y <= 1; y++) {
+                for (let z = -1; z <= 1; z++) {
+                    if (x === 0 && y === 0 && z === 0) continue;
+                    const stickers = [];
+                    if (x === 1) stickers.push({ nx: 1, ny: 0, nz: 0, color: STATE_COLORS.xPos });
+                    if (x === -1) stickers.push({ nx: -1, ny: 0, nz: 0, color: STATE_COLORS.xNeg });
+                    if (y === 1) stickers.push({ nx: 0, ny: 1, nz: 0, color: STATE_COLORS.yPos });
+                    if (y === -1) stickers.push({ nx: 0, ny: -1, nz: 0, color: STATE_COLORS.yNeg });
+                    if (z === 1) stickers.push({ nx: 0, ny: 0, nz: 1, color: STATE_COLORS.zPos });
+                    if (z === -1) stickers.push({ nx: 0, ny: 0, nz: -1, color: STATE_COLORS.zNeg });
+                    this.cubies.push({ x, y, z, stickers });
+                }
+            }
+        }
+    }
+
+    clone() {
+        const copy = new CubeState();
+        copy.cubies = this.cubies.map(c => ({
+            x: c.x, y: c.y, z: c.z,
+            stickers: c.stickers.map(s => ({ nx: s.nx, ny: s.ny, nz: s.nz, color: s.color }))
+        }));
+        return copy;
+    }
+
+    /**
+     * Applies a 90° * direction rotation of the given layer (-1, 0, 1) around an axis.
+     * Same signature and conventions as RubiksCube.rotateFace / recordMove.
+     */
+    applyRotation(axis, layer, direction) {
+        this.cubies.forEach(cubie => {
+            if (cubie[axis] !== layer) return;
+            const pos = rotateVec(cubie, axis, direction);
+            cubie.x = pos.x;
+            cubie.y = pos.y;
+            cubie.z = pos.z;
+            cubie.stickers.forEach(s => {
+                const n = rotateVec({ x: s.nx, y: s.ny, z: s.nz }, axis, direction);
+                s.nx = n.x;
+                s.ny = n.y;
+                s.nz = n.z;
+            });
+        });
+    }
+
+    applyMove(move) {
+        this.applyRotation(move.axis, move.layer, move.direction);
+    }
+
+    getCubieAt(x, y, z) {
+        return this.cubies.find(c => c.x === x && c.y === y && c.z === z) || null;
+    }
+
+    /**
+     * Color of the sticker at position (x,y,z) facing direction (nx,ny,nz),
+     * or null if there is no sticker on that side.
+     */
+    getStickerColor(x, y, z, nx, ny, nz) {
+        const cubie = this.getCubieAt(x, y, z);
+        if (!cubie) return null;
+        const sticker = cubie.stickers.find(s => s.nx === nx && s.ny === ny && s.nz === nz);
+        return sticker ? sticker.color : null;
+    }
+
+    /**
+     * Finds the cubie whose sticker colors are exactly the given set.
+     * E.g. findCubie(['white', 'red']) returns the white/red edge.
+     */
+    findCubie(colors) {
+        const wanted = [...colors].sort().join(',');
+        return this.cubies.find(c =>
+            c.stickers.length === colors.length &&
+            c.stickers.map(s => s.color).sort().join(',') === wanted
+        ) || null;
+    }
+
+    /**
+     * Direction vector { x, y, z } of the center piece with the given color.
+     */
+    findCenter(color) {
+        const center = this.cubies.find(c => c.stickers.length === 1 && c.stickers[0].color === color);
+        return center ? { x: center.x, y: center.y, z: center.z } : null;
+    }
+
+    /**
+     * Color of the center piece facing direction (nx,ny,nz).
+     */
+    getCenterColor(nx, ny, nz) {
+        return this.getStickerColor(nx, ny, nz, nx, ny, nz);
+    }
+
+    /**
+     * True when every face shows a single uniform color (any orientation).
+     */
+    isSolved() {
+        const dirs = [
+            { x: 1, y: 0, z: 0 }, { x: -1, y: 0, z: 0 },
+            { x: 0, y: 1, z: 0 }, { x: 0, y: -1, z: 0 },
+            { x: 0, y: 0, z: 1 }, { x: 0, y: 0, z: -1 }
+        ];
+        return dirs.every(d => {
+            let faceColor = null;
+            for (const cubie of this.cubies) {
+                for (const s of cubie.stickers) {
+                    if (s.nx !== d.x || s.ny !== d.y || s.nz !== d.z) continue;
+                    if (faceColor === null) faceColor = s.color;
+                    else if (s.color !== faceColor) return false;
+                }
+            }
+            return true;
+        });
+    }
+}
+
+if (typeof window !== 'undefined') {
+    window.CubeState = CubeState;
+    window.rotateStateVec = rotateVec;
+}
+if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { CubeState, rotateVec, STATE_COLORS };
+}
+
+// Sticker Graph Module
+// The cube drawn flat: every layer is a circle and every sticker is the point
+// where two circles cross. Pure geometry (no THREE.js, no DOM) so it can be
+// checked with `node tests/test-sticker-graph.js`.
+//
+// Each axis owns three concentric circles, one per layer. The three centers
+// form an equilateral triangle whose side equals the middle radius, so two
+// families cross in two 3x3 clusters: one on the third axis' own center (its
+// positive face) and one on the far side (its negative face).
+//
+// The triangle is laid out as the cube looks from its (1,1,1) corner, which is
+// the app's starting camera: white on top, blue lower left, red lower right.
+
+// Wrapped because classic scripts share one scope and centerSlice.js already
+// declares AXES there.
+(function () {
+
+const AXES = ['x', 'y', 'z'];
+const RADIUS = 100;
+// Layer +1 is the inner circle. That is what keeps stickers that touch on the
+// cube next to each other along a circle.
+const RADIUS_STEP = 23;
+
+// SVG coordinates: y grows down.
+const CENTERS = {
+    x: { x: RADIUS / 2, y: RADIUS * Math.sqrt(3) / 6 },
+    y: { x: 0, y: -RADIUS * Math.sqrt(3) / 3 },
+    z: { x: -RADIUS / 2, y: RADIUS * Math.sqrt(3) / 6 }
+};
+
+const QUARTER = Math.PI / 2;
+const FULL = Math.PI * 2;
+
+function layerRadius(layer) {
+    return RADIUS - RADIUS_STEP * layer;
+}
+
+function otherAxes(axis) {
+    return AXES.filter(a => a !== axis);
+}
+
+// Where a sticker sits. pos is the cubie position; its two coordinates off the
+// face axis may be fractional, which is how a turning face is drawn.
+function stickerPoint(pos, faceAxis, faceSign) {
+    const [a, b] = otherAxes(faceAxis);
+    const ca = CENTERS[a];
+    const cb = CENTERS[b];
+    const ra = layerRadius(pos[a]);
+    const rb = layerRadius(pos[b]);
+    const along = (ra * ra - rb * rb + RADIUS * RADIUS) / (2 * RADIUS);
+    const across = Math.sqrt(Math.max(0, ra * ra - along * along));
+    const ux = (cb.x - ca.x) / RADIUS;
+    const uy = (cb.y - ca.y) / RADIUS;
+    const own = CENTERS[faceAxis];
+    // The perpendicular that points at the face axis' own center.
+    const side = (own.x - ca.x) * -uy + (own.y - ca.y) * ux > 0 ? 1 : -1;
+    const h = across * side * faceSign;
+    return { x: ca.x + ux * along - uy * h, y: ca.y + uy * along + ux * h };
+}
+
+// Same right-handed convention as CubeState / Three.js, for any angle.
+function rotate(v, axis, angle) {
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    switch (axis) {
+        case 'x': return { x: v.x, y: c * v.y - s * v.z, z: s * v.y + c * v.z };
+        case 'y': return { x: c * v.x + s * v.z, y: v.y, z: c * v.z - s * v.x };
+        default: return { x: c * v.x - s * v.y, y: s * v.x + c * v.y, z: v.z };
+    }
+}
+
+function rotateQuarters(v, axis, quarters) {
+    const r = rotate(v, axis, quarters * QUARTER);
+    return { x: Math.round(r.x), y: Math.round(r.y), z: Math.round(r.z) };
+}
+
+function faceOf(normal) {
+    const axis = AXES.find(a => normal[a] !== 0);
+    return { axis, sign: normal[axis] };
+}
+
+// Position of a sticker while `turn` ({ axis, layer, angle }) is in progress,
+// or at rest when turn is null.
+function stickerPosition(pos, normal, turn) {
+    const face = faceOf(normal);
+    if (!turn || pos[turn.axis] !== turn.layer) {
+        return stickerPoint(pos, face.axis, face.sign);
+    }
+
+    // The turning face itself spins inside its own cluster.
+    if (face.axis === turn.axis) {
+        return stickerPoint(rotate(pos, turn.axis, turn.angle), face.axis, face.sign);
+    }
+
+    // Everything else slides along the turning layer's circle. Positive turns
+    // run counter-clockwise on screen, i.e. toward decreasing SVG angle.
+    const quarters = Math.floor(turn.angle / QUARTER);
+    const progress = turn.angle / QUARTER - quarters;
+    const center = CENTERS[turn.axis];
+    const angleAfter = n => {
+        const f = faceOf(rotateQuarters(normal, turn.axis, n));
+        const p = stickerPoint(rotateQuarters(pos, turn.axis, n), f.axis, f.sign);
+        return Math.atan2(p.y - center.y, p.x - center.x);
+    };
+    const from = angleAfter(quarters);
+    const sweep = (((from - angleAfter(quarters + 1)) % FULL) + FULL) % FULL;
+    const angle = from - sweep * progress;
+    const r = layerRadius(turn.layer);
+    return { x: center.x + r * Math.cos(angle), y: center.y + r * Math.sin(angle) };
+}
+
+const StickerGraph = { AXES, RADIUS, RADIUS_STEP, CENTERS, layerRadius, stickerPosition };
+
+// Export for use in other scripts
+if (typeof window !== 'undefined') {
+    window.StickerGraph = StickerGraph;
+}
+if (typeof module !== 'undefined' && module.exports) {
+    module.exports = StickerGraph;
+}
+
+})();
+
+// Graph View Module
+// Draws the sticker graph (stickerGraph.js) as an SVG and decides where its
+// panel and the 3D cube go while both are on screen.
+
+const GRAPH_COLORS = {
+    white: '#ffffff',
+    yellow: '#ffc400',
+    red: '#c1201c',
+    orange: '#ff8200',
+    blue: '#0b4fc4',
+    green: '#0b8a43'
+};
+
+const GRAPH_MARGIN = 12;
+// The cube's on-screen size at the default zoom, as a share of the viewport height.
+const CUBE_HEIGHT_SHARE = 0.54;
+
+/**
+ * Places the graph panel and the cube so neither covers the other.
+ * Pure: takes measurements, returns numbers.
+ * @param {Object} screen - { width, height, controls: {left, bottom, right}, bottomLimit }
+ *   where bottomLimit is the top edge of the bottom-left status widgets.
+ * @returns {Object} { mode, panel: {left, top, size}, cube: {x, y, scale, diameter} }
+ */
+function planGraphLayout({ width, height, controls, bottomLimit }) {
+    const top = controls.bottom + GRAPH_MARGIN;
+    const room = bottomLimit - top - GRAPH_MARGIN;
+    let mode, panel, area;
+
+    if (width < height) {
+        // Portrait: graph under the controls, cube under the graph.
+        mode = 'stacked';
+        const size = Math.min(340, width - 2 * GRAPH_MARGIN, room * 0.48);
+        panel = { left: (width - size) / 2, top, size };
+        area = { left: 0, right: width, top: top + size, bottom: bottomLimit };
+    } else if (room >= 200) {
+        // Landscape: graph in the free space on the left.
+        mode = 'side';
+        const size = Math.min(360, room, width * 0.3);
+        panel = { left: controls.left, top, size };
+        area = { left: controls.left + size, right: width, top: 0, bottom: height };
+    } else {
+        // Too short for that: the right edge, in place of the help panels.
+        mode = 'short';
+        const size = Math.min(360, height - 2 * GRAPH_MARGIN, width * 0.32);
+        panel = { left: width - size - GRAPH_MARGIN, top: (height - size) / 2, size };
+        area = { left: Math.min(controls.right || 0, panel.left - size * 0.5), right: panel.left, top: 0, bottom: height };
+    }
+
+    const natural = height * CUBE_HEIGHT_SHARE;
+    const scale = Math.min(1, (area.right - area.left) / natural, (area.bottom - area.top) / natural);
+    const diameter = natural * scale;
+    // As close to the middle of the screen as the free area allows.
+    const fit = (middle, lo, hi) => Math.max(lo + diameter / 2, Math.min(middle, hi - diameter / 2));
+    return {
+        mode,
+        panel,
+        cube: {
+            x: fit(width / 2, area.left, area.right),
+            y: fit(height / 2, area.top, area.bottom),
+            scale,
+            diameter
+        }
+    };
+}
+
+class GraphView {
+    constructor(svg) {
+        this.svg = svg;
+        this.rings = {};
+        this.dots = [];
+        this.activeRing = null;
+    }
+
+    _circle(className, cx, cy, r) {
+        const el = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        el.setAttribute('class', className);
+        el.setAttribute('cx', cx);
+        el.setAttribute('cy', cy);
+        el.setAttribute('r', r);
+        this.svg.appendChild(el);
+        return el;
+    }
+
+    _build(state) {
+        StickerGraph.AXES.forEach(axis => [-1, 0, 1].forEach(layer => {
+            const c = StickerGraph.CENTERS[axis];
+            this.rings[axis + layer] = this._circle('graph-ring', c.x, c.y, StickerGraph.layerRadius(layer));
+        }));
+        // One dot per physical sticker. CubeState moves its cubies in place,
+        // so a dot keeps its color for good and only ever changes position.
+        state.cubies.forEach(cubie => cubie.stickers.forEach(sticker => {
+            const dot = this._circle('graph-dot', 0, 0, 7.2);
+            dot.style.fill = GRAPH_COLORS[sticker.color];
+            this.dots.push({ el: dot, x: null, y: null });
+        }));
+    }
+
+    /**
+     * Draw the cube's current state.
+     * @param {CubeState} state
+     * @param {Object|null} turn - turn in progress: { axis, layer, angle }
+     */
+    update(state, turn) {
+        if (this.dots.length === 0) this._build(state);
+
+        const ring = turn ? this.rings[turn.axis + turn.layer] : null;
+        if (ring !== this.activeRing) {
+            if (this.activeRing) this.activeRing.classList.remove('active');
+            if (ring) ring.classList.add('active');
+            this.activeRing = ring;
+        }
+
+        let i = 0;
+        state.cubies.forEach(cubie => cubie.stickers.forEach(s => {
+            const dot = this.dots[i++];
+            const p = StickerGraph.stickerPosition(cubie, { x: s.nx, y: s.ny, z: s.nz }, turn);
+            if (p.x === dot.x && p.y === dot.y) return;
+            dot.x = p.x;
+            dot.y = p.y;
+            dot.el.setAttribute('cx', p.x.toFixed(2));
+            dot.el.setAttribute('cy', p.y.toFixed(2));
+        }));
+    }
+}
+
+// Export for use in other scripts
+if (typeof window !== 'undefined') {
+    window.GraphView = GraphView;
+    window.planGraphLayout = planGraphLayout;
+}
+if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { GraphView, planGraphLayout };
+}
+
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const app = $('app'), stage = $('stage'), graph = $('graph'), svg = graph.firstElementChild;
+const ALTS = [
+  ['A · Al lado', 'El diagrama ocupa el hueco bajo los controles. En vertical, el cubo baja y se encoge.'],
+  ['B · Esquina', 'El cubo no se mueve. El diagrama va abajo a la derecha y se cambia de esquina si el panel de pasos ocupa su lugar.'],
+  ['C · Mitad y mitad', 'El diagrama más grande. El cubo cede la mitad de la pantalla.']
+];
+const SIZES = [['Tu pantalla'], ['Tablet vertical', 768, 1024], ['Tablet horizontal', 1024, 768], ['Escritorio', 1280, 720]];
+let alt = 1, size = 0, shown = true, W = 0, H = 0, K = 1;
+
+// ---- 3D cube ----
+const HEX = { white: 0xffffff, yellow: 0xffff00, red: 0xff0000, orange: 0xff8c00, blue: 0x0000ff, green: 0x00ff00 };
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, .1, 100);
+cam.position.set(5, 5, 7); cam.lookAt(0, 0, 0);
+scene.add(new THREE.AmbientLight(0xffffff, .6));
+for (const [i, x, y, z] of [[.8, 5, 10, 7], [.4, -5, -5, -5]]) { const l = new THREE.DirectionalLight(0xffffff, i); l.position.set(x, y, z); scene.add(l); }
+const gl = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+gl.setPixelRatio(Math.min(devicePixelRatio, 2)); $('gl').append(gl.domElement);
+const group = new THREE.Group(); scene.add(group);
+let state, meshes = [], view;
+
+function build() {
+  meshes.forEach(m => group.remove(m)); svg.replaceChildren();
+  state = new CubeState(); view = new GraphView(svg);
+  meshes = state.cubies.map(c => {
+    const side = (a, b, d) => { const s = c.stickers.find(s => s.nx === a && s.ny === b && s.nz === d); return new THREE.MeshLambertMaterial({ color: s ? HEX[s.color] : 0x111111 }); };
+    const m = new THREE.Mesh(new THREE.BoxGeometry(.95, .95, .95), [side(1,0,0), side(-1,0,0), side(0,1,0), side(0,-1,0), side(0,0,1), side(0,0,-1)]);
+    m.p = new THREE.Vector3(c.x, c.y, c.z); m.q = new THREE.Quaternion(); group.add(m); return m;
+  });
+  pose(null);
+}
+const quat = new THREE.Quaternion();
+function pose(turn) {
+  if (turn) quat.setFromAxisAngle(new THREE.Vector3(+(turn.axis === 'x'), +(turn.axis === 'y'), +(turn.axis === 'z')), turn.angle);
+  meshes.forEach(m => {
+    const on = turn && Math.round(m.p[turn.axis]) === turn.layer;
+    m.position.copy(m.p); m.quaternion.copy(m.q);
+    if (on) { m.position.applyQuaternion(quat); m.quaternion.premultiply(quat); }
+    m.position.multiplyScalar(1.05);
+  });
+  view.update(state, turn);
+}
+function settle(t) {
+  pose({ axis: t.axis, layer: t.layer, angle: t.dir * Math.PI / 2 });
+  meshes.forEach(m => { m.p.copy(m.position).divideScalar(1.05).round(); m.q.copy(m.quaternion).normalize(); });
+  state.applyRotation(t.axis, t.layer, t.dir); pose(null);
+}
+const FACE = { R: ['x', 1, -1], L: ['x', -1, 1], U: ['y', 1, -1], D: ['y', -1, 1], F: ['z', 1, -1], B: ['z', -1, 1] };
+const move = (k, prime) => ({ axis: FACE[k][0], layer: FACE[k][1], dir: FACE[k][2] * (prime ? -1 : 1) });
+const random = () => move('RLUDFB'[Math.random() * 6 | 0], Math.random() < .5);
+const instant = n => { queue = []; turning = null; for (let i = 0; i < n; i++) settle(random()); };
+let queue = [], turning = null;
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (!turning && queue.length) { turning = queue.shift(); turning.t0 = now; }
+  if (turning) {
+    const p = Math.min(1, Math.max(0, now - turning.t0) / turning.ms), e = 1 - (1 - p) ** 3;
+    if (p < 1) pose({ axis: turning.axis, layer: turning.layer, angle: turning.dir * e * Math.PI / 2 });
+    else { const t = turning; turning = null; settle(t); }
+  }
+  gl.render(scene, cam);
+}
+
+// ---- Step panel: drags by its header, inside the same limits as the app ----
+const sheet = $('sheet'), grab = $('grab');
+let at = null, hold = null;
+const sheetBox = () => sheet.hidden ? null : { l: sheet.offsetLeft - (at ? 0 : sheet.offsetWidth / 2), t: sheet.offsetTop, w: sheet.offsetWidth, h: sheet.offsetHeight };
+function putSheet() {
+  sheet.style.maxHeight = H * .55 + 'px';
+  Object.assign(sheet.style, at ? { left: at.l + 'px', top: at.t + 'px', bottom: 'auto', transform: 'none' } : { left: '50%', top: 'auto', bottom: '16px', transform: 'translateX(-50%)' });
+}
+grab.onpointerdown = e => { hold = { x: e.clientX, y: e.clientY, ...sheetBox() }; grab.setPointerCapture(e.pointerId); };
+grab.onpointermove = e => {
+  if (!hold) return;
+  at = { l: Math.max(0, Math.min(W - hold.w, hold.l + (e.clientX - hold.x) / K)), t: Math.max(172, Math.min(H - 58, hold.t + (e.clientY - hold.y) / K)) };
+  putSheet();
+};
+grab.onpointerup = grab.onpointercancel = () => { if (hold) { hold = null; place(); } };
+
+// ---- Layout ----
+function place() {
+  const showGraph = shown && !(test && test.mode === 'cubo');
+  let g = null, area = { l: 0, r: W, t: 0, b: H };
+  const portrait = W < H, limit = H - 205;
+  if (alt === 0) {
+    const p = planGraphLayout({ width: W, height: H, controls: { left: 20, bottom: 172, right: 400 }, bottomLimit: limit });
+    g = { l: p.panel.left, t: p.panel.top, s: p.panel.size, cube: p.cube, bare: p.mode === 'short' };
+  } else if (alt === 1) {
+    const s = Math.min(300, W * .37, H * .42);
+    // First spot the step panel leaves free; if none is, the least covered one.
+    const spots = [
+      { l: W - s - 16, t: H - s - 16, noDebug: true },
+      { l: W - s - 16, t: 20, bare: true },
+      { l: 20, t: 184 }
+    ];
+    const p = sheetBox();
+    const covered = q => p ? Math.max(0, Math.min(q.l + s, p.l + p.w) - Math.max(q.l, p.l)) * Math.max(0, Math.min(q.t + s, p.t + p.h) - Math.max(q.t, p.t)) : 0;
+    g = { s, ...spots.reduce((a, b) => covered(b) < covered(a) ? b : a) };
+  } else if (portrait) {
+    const s = Math.min(H / 2 - 24, Math.max(W - 326, 200));
+    g = { l: W - s - 16, t: H - s - 16, s, noDebug: true }; area = { l: 0, r: W, t: 172, b: H - s - 24 };
+  } else {
+    const s = Math.min(W / 2 - 24, H - 24);
+    g = { l: W * .75 - s / 2, t: (H - s) / 2, s, bare: true }; area = { l: 0, r: W * .75 - s / 2, t: 0, b: H };
+  }
+  graph.hidden = !showGraph;
+  Object.assign(graph.style, { left: g.l + 'px', top: g.t + 'px', width: g.s + 'px', height: g.s + 'px' });
+  document.querySelector('.help').hidden = showGraph && !!g.bare || W < 620;
+  document.querySelector('.dbg').hidden = showGraph && !!(g.bare || g.noDebug) || W < 620;
+
+  let cube = { x: W / 2, y: H / 2, scale: 1 };
+  if (showGraph && g.cube) cube = g.cube;
+  else if (showGraph) {
+    const d = H * .54, k = Math.min(1, (area.r - area.l) / d, (area.b - area.t) / d), r = d * k / 2;
+    const fit = (m, lo, hi) => Math.max(lo + r, Math.min(m, hi - r));
+    cube = { x: fit(W / 2, area.l, area.r), y: fit(H / 2, area.t, area.b), scale: k };
+  }
+  gl.setSize(W, H, false); cam.aspect = W / H;
+  cam.setViewOffset(W, H, W / 2 - cube.x / cube.scale, H / 2 - cube.y / cube.scale, W / cube.scale, H / cube.scale);
+  $('info').textContent = `${ALTS[alt][1]} ${showGraph ? `Diagrama: ${Math.round(g.s)} px. Cubo: ${Math.round(cube.scale * 100)} %.` : 'Diagrama apagado.'}${K < 1 ? ` Pantalla reducida al ${Math.round(K * 100)} %.` : ''}`;
+}
+function fitStage() {
+  const s = SIZES[size], w = stage.clientWidth, h = stage.clientHeight;
+  W = s[1] || w; H = s[2] || h; K = Math.min(1, w / W, h / H);
+  Object.assign(app.style, { width: W + 'px', height: H + 'px', transform: `translate(${(w - W * K) / 2}px,${(h - H * K) / 2}px) scale(${K})` });
+  putSheet(); place();
+}
+const pressed = (box, i) => [...$(box).children].forEach((b, j) => b.setAttribute('aria-pressed', i === j));
+const option = (box, label, i, fn) => { const b = document.createElement('button'); b.textContent = label; b.onclick = () => { fn(i); pressed(box, i); fitStage(); }; $(box).append(b); };
+// Accepted: B. A (beside) and C (half and half) were compared and dropped.
+option('alts', ALTS[1][0], 0, () => alt = 1);
+SIZES.forEach((s, i) => option('sizes', s[0], i, i => { size = i; at = null; }));
+
+// ---- Rotate the view, and tap a piece during the test ----
+let drag = null;
+const norm = e => { const r = gl.domElement.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2]; };
+$('gl').onpointerdown = e => { drag = { x: e.clientX, y: e.clientY, far: 0 }; $('gl').setPointerCapture(e.pointerId); };
+$('gl').onpointermove = e => {
+  if (!drag || test && test.mode === 'diagrama') return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  drag.far += Math.hypot(dx, dy); drag.x = e.clientX; drag.y = e.clientY;
+  if (drag.far < 8) return;
+  const right = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion), up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion);
+  group.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(up, dx / K * .009)).premultiply(new THREE.Quaternion().setFromAxisAngle(right, dy / K * .009));
+};
+$('gl').onpointerup = e => {
+  const tap = drag && drag.far < 8; drag = null;
+  if (!tap || !test || test.mode !== 'cubo') return;
+  const [x, y] = norm(e), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(x, y), cam);
+  const hit = ray.intersectObjects(meshes)[0]; if (hit) answer(meshes.indexOf(hit.object));
+};
+$('gl').onpointercancel = () => drag = null;
+graph.onclick = e => {
+  if (!test || test.mode !== 'diagrama') return;
+  const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 364 - 182, y = (e.clientY - r.top) / r.height * 364 - 196;
+  let best = -1, near = 14, i = 0;
+  state.cubies.forEach((c, n) => c.stickers.forEach(() => { const d = view.dots[i++], q = Math.hypot(d.x - x, d.y - y); if (q < near) { near = q; best = n; } }));
+  if (best >= 0) answer(best);
+};
+
+// ---- Reading test: same task in the diagram and in the cube, alternating ----
+const NAMES = { white: 'blanco', yellow: 'amarillo', red: 'rojo', orange: 'naranja', blue: 'azul', green: 'verde' };
+let test = null;
+const swatch = c => `<span><i style="background:${GRAPH_COLORS[c]}"></i>${NAMES[c]}</span>`;
+function ask() {
+  const t = test; t.mode = t.n % 2 ? 'cubo' : 'diagrama';
+  instant(25); group.quaternion.identity();
+  // Only pieces that cannot be fully seen from the starting angle.
+  const pool = state.cubies.map((c, i) => i).filter(i => { const s = state.cubies[i].stickers; return s.length > 1 && s.some(k => k.nx + k.ny + k.nz < 0); });
+  t.target = pool[Math.random() * pool.length | 0]; t.wait = false; place();
+  const s = state.cubies[t.target].stickers;
+  $('test').innerHTML = `<b>${t.n + 1} de 10</b><span>${t.mode === 'diagrama' ? 'Toca en el diagrama' : 'Rota el cubo y toca'} la ${s.length === 3 ? 'esquina' : 'arista'}:</span>${s.map(k => swatch(k.color)).join('')}<span class="bad"></span>`;
+  t.t0 = performance.now();
+}
+function answer(i) {
+  const t = test; if (t.wait) return;
+  if (i !== t.target) { t.miss[t.mode]++; $('test').querySelector('.bad').textContent = 'Esa no es, sigue buscando.'; return; }
+  t[t.mode].push((performance.now() - t.t0) / 1000); t.wait = true;
+  $('test').querySelector('.bad').textContent = ''; $('test').append('✓ Correcto');
+  let n = 0; state.cubies.forEach((c, j) => c.stickers.forEach(() => view.dots[n++].el.classList.toggle('hit', j === i)));
+  setTimeout(() => { if (test !== t) return; svg.querySelectorAll('.hit').forEach(d => d.classList.remove('hit')); if (++t.n < 10) ask(); else finish(t); }, 1100);
+}
+const median = a => [...a].sort((x, y) => x - y)[a.length >> 1].toFixed(1);
+function finish(t) {
+  stop();
+  const d = median(t.diagrama), c = median(t.cubo);
+  $('test').hidden = false;
+  $('test').innerHTML = `<b>Resultado, alternativa ${'ABC'[alt]}</b><span>Diagrama: ${d} s, ${t.miss.diagrama} errores</span><span>Rotando el cubo: ${c} s, ${t.miss.cubo} errores</span><span>${+d < +c ? 'El diagrama fue más rápido.' : 'Rotar el cubo fue igual o más rápido.'}</span>`;
+  fitStage();
+}
+function stop() { test = null; svg.querySelectorAll('.hit').forEach(d => d.classList.remove('hit')); $('go').textContent = 'Probar lectura'; $('test').hidden = true; }
+$('go').onclick = () => {
+  if (test) { stop(); fitStage(); return; }
+  test = { n: 0, diagrama: [], cubo: [], miss: { diagrama: 0, cubo: 0 } };
+  sheet.hidden = true; $('steps').setAttribute('aria-pressed', false); shown = true; $('sw').setAttribute('aria-checked', true); $('go').textContent = 'Terminar prueba'; $('test').hidden = false; ask(); fitStage();
+};
+
+// ---- Controls ----
+const turn = (t, ms) => { if (!test) queue.push({ ...t, ms }); };
+$('one').onclick = () => turn(random(), 1200);
+$('scr').onclick = () => { if (!queue.length) for (let i = 0; i < 20; i++) turn(random(), 200); };
+$('res').onclick = () => { if (test) return; queue = []; turning = null; build(); };
+$('sw').onclick = () => { if (test) return; shown = !shown; $('sw').setAttribute('aria-checked', shown); place(); };
+$('steps').onclick = () => { $('sheet').hidden = !$('sheet').hidden; $('steps').setAttribute('aria-pressed', !$('sheet').hidden); place(); };
+addEventListener('keydown', e => { const k = e.key.toUpperCase(); if (FACE[k] && !e.metaKey && !e.ctrlKey) turn(move(k, e.shiftKey), 350); });
+
+build(); instant(25);
+const m = location.hash.match(/^#([abc])([0-3])$/); if (m) { alt = 'abc'.indexOf(m[1]); size = +m[2]; }
+pressed('alts', 0); pressed('sizes', size);
+const watch = new ResizeObserver(fitStage); watch.observe(stage);
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
