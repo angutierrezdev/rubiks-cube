@@ -29,9 +29,9 @@ It holds no cube state of its own and takes no pointer events, so a drag that
 starts on it reaches the cube.
 
 **Placement.** The cube never moves. The diagram takes the first spot the step
-panel leaves free: bottom right (hiding Debug Info), top right (hiding the
-Controls help), then left under the controls. If all are partly covered, it
-takes the least covered. It re-places itself when the step panel opens, closes,
+panel leaves free: bottom right, top right, then left under the controls. If all are
+partly covered, it takes the least covered. Debug Info and the Controls help
+hide only while the diagram would cover them. It re-places itself when the step panel opens, closes,
 is dropped, changes size, or the window changes; during a drag it waits.
 
 **Size.** Up to 300px, and small enough to fit beside the step panel's default
@@ -66,6 +66,11 @@ face the other way round; the 54 points are the same.
 - The switch adds a row to `#controls`, which is the step panel's upper limit
   (ADR 0003): on the wide layout the panel loses 54px of vertical room.
 - On a portrait tablet the diagram covers a small part of the cube's edge.
+- Strong browser zoom makes a desktop window match the phone query, so the
+  switch and the diagram go away there (WCAG 1.4.4). Accepted: the diagram adds
+  nothing that rotating the cube does not show, and ADR 0004 already treats such
+  windows as phones.
+- The stickers differ only by colour, like the 3D cube's. Not addressed here.
 - In windows under about 660px high the left spot can touch the Front Face box.
 - The user leaned to the corner without explicitly confirming that the diagram
   moves by itself. Fixing it in place means `choose` returning the first spot.

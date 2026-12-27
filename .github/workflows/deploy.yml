@@ -55,6 +55,9 @@ jobs:
           uglifyjs src/controllers/turnArbiter.js -o dist/src/controllers/turnArbiter.js --compress --mangle
           uglifyjs src/controllers/panelPosition.js -o dist/src/controllers/panelPosition.js --compress --mangle
           uglifyjs src/controllers/centerSlice.js -o dist/src/controllers/centerSlice.js --compress --mangle
+          uglifyjs src/controllers/graphPlacement.js -o dist/src/controllers/graphPlacement.js --compress --mangle
+          uglifyjs src/core/stickerGraph.js -o dist/src/core/stickerGraph.js --compress --mangle
+          uglifyjs src/rendering/graphView.js -o dist/src/rendering/graphView.js --compress --mangle
           uglifyjs src/rendering/highlightManager.js -o dist/src/rendering/highlightManager.js --compress --mangle
           uglifyjs src/app.js -o dist/src/app.js --compress --mangle
 

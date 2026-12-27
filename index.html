@@ -62,6 +62,10 @@
             </select>
             <button id="stepsBtn">Steps</button>
         </div>
+        <button id="graphSwitch" type="button" role="switch" aria-checked="false"><span class="switch-track" aria-hidden="true"></span>Graph view</button>
+    </div>
+    <div id="graph-panel" hidden>
+        <svg id="graph-svg" viewBox="-182 -196 364 364" role="img" aria-label="Flat diagram of all six faces of the cube, updated with every turn. Visual only."></svg>
     </div>
     <div id="solve-progress" role="status" aria-live="polite"></div>
     <div id="step-sheet" hidden>
@@ -150,6 +154,9 @@
     <script src="src/controllers/turnArbiter.js"></script>
     <script src="src/controllers/panelPosition.js"></script>
     <script src="src/controllers/centerSlice.js"></script>
+    <script src="src/controllers/graphPlacement.js"></script>
+    <script src="src/core/stickerGraph.js"></script>
+    <script src="src/rendering/graphView.js"></script>
     <script src="src/rendering/highlightManager.js"></script>
     <script src="src/core/cubeState.js"></script>
     <script src="src/core/stepSession.js"></script>

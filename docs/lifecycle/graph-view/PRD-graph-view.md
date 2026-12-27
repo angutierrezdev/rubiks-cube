@@ -87,8 +87,8 @@ One component, the static web app. Two new pure modules, both testable in Node:
 
 **FR-P-02 — it hides only what it replaces**
 
-- Bottom right hides Debug Info; top right hides the Controls help; left hides
-  neither.
+- Debug Info and the Controls help are hidden while the diagram would cover
+  them, and shown otherwise.
 
 ## US-4 — The new files reach production
 
@@ -104,7 +104,7 @@ One component, the static web app. Two new pure modules, both testable in Node:
 ## Verification
 
 `tests/test-graph-view.js` runs in `.github/workflows/tests.yml` and covers
-FR-G-01, the motion in FR-G-02, FR-P-01's placement and FR-S-01's file lists.
+FR-G-01, the motion and highlight in FR-G-02, `cube.js` exposing its turn, FR-P-01's placement and FR-S-01's file lists.
 
 Criteria whose green could survive wrong code, and the mutation that must fail:
 
@@ -116,5 +116,5 @@ Criteria whose green could survive wrong code, and the mutation that must fail:
 - **FR-P-01.** A rule that always picks the first spot passes with the panel
   closed. Mutation: make `choose` return the first spot.
 
-**Checked in Chrome, not in CI:** FR-T-01, FR-T-02, the highlight, FR-G-03 and
-FR-P-02. **By hand on the real devices:** ADR 0005's success criterion.
+**Checked in Chrome, not in CI:** FR-T-01, FR-T-02, FR-G-03, FR-P-02, and that
+`getLiveTurn()` in `src/app.js` follows drags, touch, scrambles, solves and keys. **By hand on the real devices:** ADR 0005's success criterion.

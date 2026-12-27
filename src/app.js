@@ -2405,10 +2405,81 @@ function checkCubieInvariant() {
     );
 }
 
+// ---- Graph view (ADR 0005, ADR 0006) ----
+// An optional flat drawing of the cube. Look-only: it never takes pointer
+// events, so a drag that starts on it still reaches the cube.
+const graphSwitch = document.getElementById('graphSwitch');
+const graphPanel = document.getElementById('graph-panel');
+// Reference panels that step aside when the diagram lands on them.
+const graphYieldingPanels = ['debug-panel', 'instructions'].map(id => document.getElementById(id));
+const graphView = new GraphView(document.getElementById('graph-svg'));
+let graphEnabled = false;
+try {
+    graphEnabled = localStorage.getItem(GraphPlacement.STORAGE_KEY) === 'on';
+} catch (e) { /* storage unavailable: starts off, like a first visit */ }
+
+function graphVisible() {
+    return graphEnabled && !isPhoneLayout();
+}
+
+// The turn on screen right now, whichever path is driving it. A finished turn
+// leaves these the moment the logical state takes it in, so the drawing never
+// counts one twice.
+function getLiveTurn() {
+    return touchState.rotationContext
+        || modifierKeyState.rotationContext
+        || pendingSettlements[0]
+        || rubiksCube.activeTurn;
+}
+
+function placeGraph() {
+    const visible = graphVisible();
+    graphSwitch.setAttribute('aria-checked', String(graphEnabled));
+    graphPanel.hidden = !visible;
+    // Bring them back first: a hidden panel has no box to measure.
+    graphYieldingPanels.forEach(panel => panel.classList.remove('under-graph'));
+    if (visible) {
+        const spot = GraphPlacement.choose(
+            { width: window.innerWidth, height: window.innerHeight },
+            controlsPanel.getBoundingClientRect(),
+            stepSheet.hidden ? null : stepSheet.getBoundingClientRect());
+        graphPanel.style.left = `${spot.left}px`;
+        graphPanel.style.top = `${spot.top}px`;
+        graphPanel.style.width = `${spot.size}px`;
+        graphPanel.style.height = `${spot.size}px`;
+        // The spot, not graphPanel's own box, which may still be sliding there.
+        const box = { left: spot.left, top: spot.top, width: spot.size, height: spot.size };
+        graphYieldingPanels
+            .filter(panel => GraphPlacement.overlapArea(box, panel.getBoundingClientRect()) > 0)
+            .forEach(panel => panel.classList.add('under-graph'));
+    }
+}
+
+graphSwitch.addEventListener('click', () => {
+    graphEnabled = !graphEnabled;
+    try {
+        localStorage.setItem(GraphPlacement.STORAGE_KEY, graphEnabled ? 'on' : 'off');
+    } catch (e) { /* storage unavailable: the choice just isn't remembered */ }
+    placeGraph();
+});
+
+// Opening, closing, moving or resetting the step panel all show up as a change
+// to one of these attributes. While it is being dragged the diagram waits, so
+// it moves once, on drop.
+new MutationObserver(() => {
+    if (!panelDrag) placeGraph();
+}).observe(stepSheet, { attributes: true, attributeFilter: ['hidden', 'style', 'class'] });
+new ResizeObserver(() => {
+    if (!panelDrag) placeGraph();
+}).observe(stepSheet);
+window.addEventListener('resize', placeGraph);
+placeGraph();
+
 // Animation loop
 function render() {
     requestAnimationFrame(render);
     checkCubieInvariant();
+    if (graphVisible()) graphView.update(rubiksCube.state, getLiveTurn());
     renderer.render(scene, camera);
 }
 
@@ -2532,7 +2603,10 @@ document.addEventListener('keydown', (e) => {
     if (validMoves.includes(key)) {
         e.preventDefault();
         const moveName = getOrientedMove(key, e.shiftKey);
-        if (moveName) {
+        // Refused while the user is dragging a face or it is still snapping:
+        // two turns sharing cubies would leave the meshes and the logical
+        // state disagreeing for good. Keys still queue behind animated moves.
+        if (moveName && requestTurn(TurnArbiter.TURN_SOURCES.PROGRAMMATIC).allowed) {
             executeMove(moveName, true);
         }
     }

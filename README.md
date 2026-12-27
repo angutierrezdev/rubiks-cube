@@ -61,6 +61,7 @@ rubiks-cube/
 - ⌨️ **Keyboard Controls** - R, U, D, L, F, B keys
 - 🧭 **Orientation-Aware Moves** - Relative to current view
 - 🎨 **Front Face Indicator** - Visual feedback
+- 🕸️ **Graph View** - Optional flat diagram of all 54 stickers, in sync with the cube (tablet and desktop)
 - 📱 **Touch Support** - Full mobile device support
 - 🎬 **Smooth Animations** - Eased animations with queue system
 - 📲 **PWA Support** - Install as app on iOS and Android
